@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
@@ -17,7 +18,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -25,81 +25,91 @@ import com.tokinote.app.data.AppFont
 import com.tokinote.app.data.ColorPreset
 import java.io.File
 
-val lightScheme = lightColorScheme(
-    primary = primaryLight,
-    onPrimary = onPrimaryLight,
-    primaryContainer = primaryContainerLight,
-    onPrimaryContainer = onPrimaryContainerLight,
-    secondary = secondaryLight,
-    onSecondary = onSecondaryLight,
-    secondaryContainer = secondaryContainerLight,
-    onSecondaryContainer = onSecondaryContainerLight,
-    tertiary = tertiaryLight,
-    onTertiary = onTertiaryLight,
-    tertiaryContainer = tertiaryContainerLight,
-    onTertiaryContainer = onTertiaryContainerLight,
-    error = errorLight,
-    onError = onErrorLight,
-    errorContainer = errorContainerLight,
-    onErrorContainer = onErrorContainerLight,
-    background = backgroundLight,
-    onBackground = onBackgroundLight,
-    surface = surfaceLight,
-    onSurface = onSurfaceLight,
-    surfaceVariant = surfaceVariantLight,
-    onSurfaceVariant = onSurfaceVariantLight,
-    outline = outlineLight,
-    outlineVariant = outlineVariantLight,
-    scrim = scrimLight,
-    inverseSurface = inverseSurfaceLight,
-    inverseOnSurface = inverseOnSurfaceLight,
-    inversePrimary = inversePrimaryLight,
-    surfaceDim = surfaceDimLight,
-    surfaceBright = surfaceBrightLight,
-    surfaceContainerLowest = surfaceContainerLowestLight,
-    surfaceContainerLow = surfaceContainerLowLight,
-    surfaceContainer = surfaceContainerLight,
-    surfaceContainerHigh = surfaceContainerHighLight,
-    surfaceContainerHighest = surfaceContainerHighestLight,
+/**
+ * 配色选择（设计重构第一阶段，对齐 TokiUI for Music）：
+ * 默认走固定色板——中性面（页底 / 卡片 / surfaceContainer 阶梯 /
+ * pill / 次级 / 错误）深浅成对，数值与 TokiMusic 现行
+ * tokiMusicColorScheme / tokiMusicLightColorScheme 的中性阶梯一致；
+ * primary / tertiary 仍由 colorPreset 决定（默认 Matcha 绿，见
+ * [ColorScheme.withPreset]），即固定色板提供中性面、预设提供主色。
+ * dynamicColor 打开时仍走系统动态取色（用户设置保留，不叠预设）；
+ * amoled 深色仍纯黑（与新色板本就一致，保留逻辑）；themeMode 的
+ * System / Light / Dark 由调用方折算成 [TokiNoteTheme] 的 darkTheme。
+ */
+
+/**
+ * 固定深色 ColorScheme：背景 / 表面纯黑，卡片走 surfaceContainer
+ * 阶梯（Lowest 黑 → Low #0E0E10 → Container #1C1C1E →
+ * High #2C2C2E → Highest #3D3D4E），主色为 Matcha 绿家族，
+ * 错误色为 #FF3B30。两档面板的恒深色内容也用这一套
+ * （见 Glass.kt 的 TokiDarkSheetTheme）。
+ */
+fun tokiNoteDarkColorScheme(): ColorScheme = darkColorScheme(
+    primary = primaryDark, onPrimary = onPrimaryDark,
+    primaryContainer = primaryContainerDark, onPrimaryContainer = onPrimaryContainerDark,
+    inversePrimary = inversePrimaryDark,
+    secondary = TokiSecondary, onSecondary = Color.Black,
+    secondaryContainer = TokiSurfaceHigh, onSecondaryContainer = Color.White,
+    tertiary = tertiaryDark, onTertiary = onTertiaryDark,
+    tertiaryContainer = tertiaryContainerDark, onTertiaryContainer = onTertiaryContainerDark,
+    background = TokiBlack, onBackground = Color.White,
+    surface = TokiBlack, onSurface = Color.White,
+    surfaceVariant = TokiCard, onSurfaceVariant = TokiSecondary,
+    surfaceDim = TokiBlack, surfaceBright = TokiSurfaceHigh,
+    surfaceContainerLowest = TokiBlack, surfaceContainerLow = Color(0xFF0E0E10),
+    surfaceContainer = TokiCard, surfaceContainerHigh = TokiSurfaceHigh,
+    surfaceContainerHighest = Color(0xFF3D3D4E),
+    inverseSurface = Color.White, inverseOnSurface = Color.Black,
+    error = TokiErrorRed, onError = Color.White,
+    errorContainer = Color(0xFF5A1A18), onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF55555E), outlineVariant = TokiSurfaceHigh, scrim = Color.Black,
+    surfaceTint = primaryDark,
+    primaryFixed = primaryContainerDark, primaryFixedDim = primaryDark,
+    onPrimaryFixed = onPrimaryContainerDark, onPrimaryFixedVariant = onPrimaryContainerDark,
+    secondaryFixed = TokiSurfaceHigh, secondaryFixedDim = TokiCard,
+    onSecondaryFixed = Color.White, onSecondaryFixedVariant = TokiSecondary,
+    tertiaryFixed = tertiaryContainerDark, tertiaryFixedDim = tertiaryDark,
+    onTertiaryFixed = onTertiaryContainerDark, onTertiaryFixedVariant = onTertiaryContainerDark,
 )
 
-val darkScheme = darkColorScheme(
-    primary = primaryDark,
-    onPrimary = onPrimaryDark,
-    primaryContainer = primaryContainerDark,
-    onPrimaryContainer = onPrimaryContainerDark,
-    secondary = secondaryDark,
-    onSecondary = onSecondaryDark,
-    secondaryContainer = secondaryContainerDark,
-    onSecondaryContainer = onSecondaryContainerDark,
-    tertiary = tertiaryDark,
-    onTertiary = onTertiaryDark,
-    tertiaryContainer = tertiaryContainerDark,
-    onTertiaryContainer = onTertiaryContainerDark,
-    error = errorDark,
-    onError = onErrorDark,
-    errorContainer = errorContainerDark,
-    onErrorContainer = onErrorContainerDark,
-    background = backgroundDark,
-    onBackground = onBackgroundDark,
-    surface = surfaceDark,
-    onSurface = onSurfaceDark,
-    surfaceVariant = surfaceVariantDark,
-    onSurfaceVariant = onSurfaceVariantDark,
-    outline = outlineDark,
-    outlineVariant = outlineVariantDark,
-    scrim = scrimDark,
-    inverseSurface = inverseSurfaceDark,
-    inverseOnSurface = inverseOnSurfaceDark,
-    inversePrimary = inversePrimaryDark,
-    surfaceDim = surfaceDimDark,
-    surfaceBright = surfaceBrightDark,
-    surfaceContainerLowest = surfaceContainerLowestDark,
-    surfaceContainerLow = surfaceContainerLowDark,
-    surfaceContainer = surfaceContainerDark,
-    surfaceContainerHigh = surfaceContainerHighDark,
-    surfaceContainerHighest = surfaceContainerHighestDark,
+/**
+ * 固定浅色 ColorScheme：与深色逐角色成对——背景 / 表面纯白
+ * （对应纯黑），卡片走 surfaceContainer 阶梯（Lowest 白 →
+ * Low #F7F7F9 → Container #F2F2F4 → High #E9E9ED →
+ * Highest #DEDEE5），正文墨色 #1C1C1E，次级文本 #6E6E73，
+ * 主色仍为 Matcha 绿家族，错误色仍为 #FF3B30。
+ */
+fun tokiNoteLightColorScheme(): ColorScheme = lightColorScheme(
+    primary = primaryLight, onPrimary = onPrimaryLight,
+    primaryContainer = primaryContainerLight, onPrimaryContainer = onPrimaryContainerLight,
+    inversePrimary = inversePrimaryLight,
+    secondary = TokiSecondaryLight, onSecondary = Color.White,
+    secondaryContainer = TokiSurfaceHighLight, onSecondaryContainer = TokiInk,
+    tertiary = tertiaryLight, onTertiary = onTertiaryLight,
+    tertiaryContainer = tertiaryContainerLight, onTertiaryContainer = onTertiaryContainerLight,
+    background = Color.White, onBackground = TokiInk,
+    surface = Color.White, onSurface = TokiInk,
+    surfaceVariant = TokiCardLight, onSurfaceVariant = TokiSecondaryLight,
+    surfaceDim = Color(0xFFDDDDE2), surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7F7F9),
+    surfaceContainer = TokiCardLight, surfaceContainerHigh = TokiSurfaceHighLight,
+    surfaceContainerHighest = Color(0xFFDEDEE5),
+    inverseSurface = TokiInk, inverseOnSurface = Color.White,
+    error = TokiErrorRed, onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF5A1A18),
+    outline = Color(0xFFC6C6C8), outlineVariant = Color(0xFFE3E3E8), scrim = Color.Black,
+    surfaceTint = primaryLight,
+    primaryFixed = primaryContainerLight, primaryFixedDim = primaryLight,
+    onPrimaryFixed = onPrimaryContainerLight, onPrimaryFixedVariant = onPrimaryContainerLight,
+    secondaryFixed = TokiSurfaceHighLight, secondaryFixedDim = TokiCardLight,
+    onSecondaryFixed = TokiInk, onSecondaryFixedVariant = TokiSecondaryLight,
+    tertiaryFixed = tertiaryContainerLight, tertiaryFixedDim = tertiaryLight,
+    onTertiaryFixed = onTertiaryContainerLight, onTertiaryFixedVariant = onTertiaryContainerLight,
 )
+
+/** 兼容旧引用名：即固定色板深 / 浅两套。 */
+val darkScheme: ColorScheme = tokiNoteDarkColorScheme()
+val lightScheme: ColorScheme = tokiNoteLightColorScheme()
 
 val LocalDarkTheme = staticCompositionLocalOf { false }
 val LocalCardShape = staticCompositionLocalOf<Shape> { ExpressiveCardShape }
@@ -109,47 +119,35 @@ val LocalIslandShape = staticCompositionLocalOf<Shape> { ExpressiveIslandShape }
 val LocalSheetShape = staticCompositionLocalOf<Shape> { ExpressiveSheetShape }
 
 /**
- * 深色底色对比微调（对照 TokiStudio 0.1.10）：背景与 surface 压暗 8%，
- * surfaceContainer 阶梯从最低档的 3% 起、每档多抬一点、最高档 9%。
- * 叠黑/叠白只改变明度，色相与饱和度保持原样。浅色模式不做任何改动。
- */
-private fun ColorScheme.withDarkContrast(): ColorScheme {
-    fun Color.darken(alpha: Float): Color = Color.Black.copy(alpha = alpha).compositeOver(this)
-    fun Color.lighten(alpha: Float): Color = Color.White.copy(alpha = alpha).compositeOver(this)
-    return copy(
-        background = background.darken(0.08f),
-        surface = surface.darken(0.08f),
-        surfaceDim = surfaceDim.darken(0.08f),
-        surfaceContainerLowest = surfaceContainerLowest.lighten(0.03f),
-        surfaceContainerLow = surfaceContainerLow.lighten(0.04f),
-        surfaceContainer = surfaceContainer.lighten(0.05f),
-        surfaceContainerHigh = surfaceContainerHigh.lighten(0.07f),
-        surfaceContainerHighest = surfaceContainerHighest.lighten(0.09f),
-    )
-}
-
-/**
- * 全 App 页面底色：surface 家族内部的纵向台阶（对照 TokiStudio 0.1.10）——
- * surfaceContainer → surface → background 的同色系内部过渡；深色模式同一套
- * role 自动是深色系内部过渡。深色下台阶的对比由 [ColorScheme.withDarkContrast]
- * 统一抬起，这里不另写数值。
+ * 全 App 页面底色：纯页底色（深黑 / 浅白），不再做 surface 家族的
+ * 纵向台阶渐变。保留 Brush 签名，调用方 background(brush) 不变；
+ * 动态取色时取动态方案的 background。
  */
 @Composable
 fun tokiPageBackground(): Brush {
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-    return Brush.verticalGradient(listOf(scheme.surfaceContainer, scheme.surface, scheme.background))
+    val background = androidx.compose.material3.MaterialTheme.colorScheme.background
+    return Brush.verticalGradient(listOf(background, background))
 }
 
+/**
+ * AMOLED 纯黑：新固定色板深色页底本就是纯黑，这里只把
+ * surfaceContainer 阶梯再压一档（卡片仍可辨），逻辑保留给
+ * 用户的 amoled 设置。
+ */
 private fun ColorScheme.trueBlack(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF121212),
-    surfaceContainer = Color(0xFF171915),
-    surfaceContainerHigh = Color(0xFF1D1F1A),
-    surfaceContainerHighest = Color(0xFF24271F),
+    surfaceContainerLow = Color(0xFF0A0A0C),
+    surfaceContainer = Color(0xFF141416),
+    surfaceContainerHigh = Color(0xFF1F1F22),
+    surfaceContainerHighest = Color(0xFF2C2C30),
 )
 
+/**
+ * 主色预设：只换 primary / tertiary 家族，中性面保持固定色板
+ * 不动。Matcha 即固定色板自带的主色，不做任何改动。
+ */
 private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorScheme = when (preset) {
     ColorPreset.Matcha -> this
     ColorPreset.Blue -> if (dark) {
@@ -159,6 +157,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFF1E3F63),
             onPrimaryContainer = Color(0xFFCFE4FF),
             tertiary = Color(0xFF9FCBFF),
+            surfaceTint = Color(0xFFA6C8FF),
         )
     } else {
         copy(
@@ -167,6 +166,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFFCFE4FF),
             onPrimaryContainer = Color(0xFF0B2E4F),
             tertiary = Color(0xFF3A6491),
+            surfaceTint = Color(0xFF2E5D8C),
         )
     }
 
@@ -177,6 +177,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFF4A3168),
             onPrimaryContainer = Color(0xFFEADDFF),
             tertiary = Color(0xFFE3B7FF),
+            surfaceTint = Color(0xFFD5BBFF),
         )
     } else {
         copy(
@@ -185,6 +186,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFFEADDFF),
             onPrimaryContainer = Color(0xFF3A2552),
             tertiary = Color(0xFF7B4E9E),
+            surfaceTint = Color(0xFF6A4C93),
         )
     }
 
@@ -195,6 +197,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFF663D0E),
             onPrimaryContainer = Color(0xFFFFDCC2),
             tertiary = Color(0xFFFFB4A0),
+            surfaceTint = Color(0xFFFFB870),
         )
     } else {
         copy(
@@ -203,6 +206,7 @@ private fun ColorScheme.withPreset(preset: ColorPreset, dark: Boolean): ColorSch
             primaryContainer = Color(0xFFFFDCC2),
             onPrimaryContainer = Color(0xFF4A2A00),
             tertiary = Color(0xFFA8452E),
+            surfaceTint = Color(0xFF9A5B12),
         )
     }
 }
@@ -220,34 +224,24 @@ fun TokiNoteTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    // 先碰一下玻璃能力对象，确保任何 Haze 节点创建前能力判定已就绪。
+    TokiBlurCapability.canSampleInWindow
     val base = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> darkScheme
-        else -> lightScheme
+        darkTheme -> tokiNoteDarkColorScheme()
+        else -> tokiNoteLightColorScheme()
     }
-    val presetBase = if (dynamicColor) base else base.withPreset(colorPreset, darkTheme)
-    val seed = if (dynamicColor) Color.Transparent else presetBase.primary
-    val preset = if (seed == Color.Transparent) {
-        presetBase
-    } else {
-        val blend: (Color, Float) -> Color = { color, amount -> androidx.compose.ui.graphics.lerp(color, seed, amount) }
-        presetBase.copy(
-            background = blend(presetBase.background, 0.04f),
-            surface = blend(presetBase.surface, 0.04f),
-            surfaceContainerLowest = blend(presetBase.surfaceContainerLowest, 0.03f),
-            surfaceContainerLow = blend(presetBase.surfaceContainerLow, 0.06f),
-            surfaceContainer = blend(presetBase.surfaceContainer, 0.08f),
-            surfaceContainerHigh = blend(presetBase.surfaceContainerHigh, 0.10f),
-            surfaceContainerHighest = blend(presetBase.surfaceContainerHighest, 0.13f),
-        )
-    }
-    val contrasted = if (darkTheme) preset.withDarkContrast() else preset
-    val scheme = if (amoled && darkTheme) contrasted.trueBlack() else contrasted
+    // 动态取色时不叠主色预设；固定色板时预设只换主色家族。
+    val preset = if (dynamicColor) base else base.withPreset(colorPreset, darkTheme)
+    val scheme = if (amoled && darkTheme) preset.trueBlack() else preset
     val typography = TokiTypography.withFont(resolveFontFamily(context, font, customFontPath))
 
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
+        // MaterialExpressiveTheme 不提供 LocalContentColor：裸 Text()
+        // 会默认黑色、在深底上消失。根部统一提供 onBackground。
+        LocalContentColor provides scheme.onBackground,
         LocalCardShape provides ExpressiveCardShape,
         LocalChipShape provides ExpressiveChipShape,
         LocalFabShape provides ExpressiveFabShape,

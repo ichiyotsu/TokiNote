@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
@@ -37,7 +38,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,10 +47,17 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalCardShape
 import com.tokinote.app.ui.theme.labelInk
+import com.tokinote.app.ui.theme.labelTint
 
 /**
  * Keep 风格卡片：有图时图片在顶部铺满，没有图时整个图片容器都不渲染，
  * 文字直接从卡片顶部开始，避免纯文本卡片出现空白占位。
+ *
+ * 设计重构第三阶段色板校准：普通卡 surfaceContainer（深
+ * #1C1C1E / 浅 #F2F2F4，与纯黑 / 纯白页底拉开一阶），
+ * 置顶卡再高一阶 surfaceContainerHigh；图片占位
+ * surfaceContainerHighest。按压走卡片档 pressScale 0.95。
+ * 正文粗细仍按用户字重设置（bodyWeight），不被全局 Bold 覆盖。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -84,12 +91,12 @@ fun NoteCard(
                     if (bounds != Rect.Zero) onLongPress(bounds)
                 },
             )
-            .pressScale(interaction),
+            .pressScale(interaction, pressedScale = 0.95f),
         shape = shape,
         color = if (note.pinned) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
         Column {
@@ -98,7 +105,7 @@ fun NoteCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(if (compact) 1.12f else 1.55f)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
                     if (image != null) {
                         Image(
@@ -125,7 +132,6 @@ fun NoteCard(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = if (compact) 19.sp else 25.sp,
                             lineHeight = if (compact) 23.sp else 29.sp,
-                            fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.4).sp,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
@@ -138,7 +144,7 @@ fun NoteCard(
                         Icon(
                             imageVector = Icons.Filled.PushPin,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -162,7 +168,7 @@ fun NoteCard(
                 Spacer(Modifier.height(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = buildString {
@@ -176,25 +182,24 @@ fun NoteCard(
                             fontSize = 11.sp,
                             letterSpacing = 0.25.sp,
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
                     noteLabels.take(if (compact) 2 else 3).forEach { label ->
                         Text(
-                            text = "·",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                        )
-                        Text(
                             text = label.name,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
                                 letterSpacing = 0.2.sp,
                             ),
                             color = labelInk(label.colorIndex),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = if (compact) 54.dp else 70.dp),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(labelTint(label.colorIndex))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .widthIn(max = if (compact) 62.dp else 78.dp),
                         )
                     }
                 }

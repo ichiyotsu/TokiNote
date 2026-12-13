@@ -69,6 +69,11 @@ fun UpdateAnnouncementHost(channel: String) {
 
     LaunchedEffect(Unit) {
         val current = currentVersion(context)
+        // 测试版守卫：Test 构建的 versionName 是纯 6 位数字（如
+        // 261201），不做自动更新检查、不弹更新公告。正式版核心
+        // 版本（如 0.3.9）本就低于 261201 不会误报，这里是双保险；
+        // 手动检查入口仍在设置 About 页，不受影响。
+        if (isTestBuildVersion(current)) return@LaunchedEffect
         val latest = withContext(Dispatchers.IO) {
             runCatching { UpdateChecker.latest(channel) }.getOrNull()
         }
@@ -215,6 +220,10 @@ fun UpdateAnnouncementHost(channel: String) {
         }
     }
 }
+
+/** 纯 6 位数字 versionName（如 261201）即 Test 构建。 */
+private fun isTestBuildVersion(versionName: String): Boolean =
+    versionName.length == 6 && versionName.all { it.isDigit() }
 
 private fun currentVersion(context: android.content.Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName

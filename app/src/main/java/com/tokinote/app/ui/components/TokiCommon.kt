@@ -20,10 +20,15 @@ import androidx.compose.ui.Modifier
 fun TokiLongPressLabel(
     label: String,
     modifier: Modifier = Modifier,
+    // 顶部区域按钮的指示文本改到按钮下方显示（上方会被屏幕顶边
+    // 裁掉）；底部 / 行内按钮维持上方。默认 Above 兼容旧调用。
+    below: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            if (below) TooltipAnchorPosition.Below else TooltipAnchorPosition.Above,
+        ),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
         modifier = modifier,

@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "0.3.9"
-val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 29
+val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "261201"
+val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 261201
 val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")
 val compileSdkVersion: Int = System.getenv("COMPILE_SDK")?.toIntOrNull() ?: 37
 val targetSdkVersion: Int = System.getenv("TARGET_SDK")?.toIntOrNull() ?: compileSdkVersion
@@ -16,7 +16,7 @@ android {
     compileSdk = compileSdkVersion
 
     defaultConfig {
-        applicationId = "com.tokinote.app"
+        applicationId = "com.tokinote.test"
         minSdk = 31
         targetSdk = targetSdkVersion
         versionCode = releaseVersionCode

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,14 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
 import com.tokinote.app.data.FocusSession
 import com.tokinote.app.ui.LocalMotionEnabled
+import com.tokinote.app.ui.TokiMotion
 import com.tokinote.app.ui.components.ExpressiveTopBar
+import com.tokinote.app.ui.components.SettingsSectionTitle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -87,76 +88,83 @@ fun FocusSummaryScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            Text(
-                text = stringResource(R.string.stats_today),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsSectionTitle(stringResource(R.string.stats_today))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 StatCard(
                     label = stringResource(R.string.stats_focus),
                     value = durationLabel(todayFocus),
-                    container = MaterialTheme.colorScheme.primaryContainer,
-                    content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    accent = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(
+                        topStart = 30.dp,
+                        bottomStart = 30.dp,
+                        topEnd = 10.dp,
+                        bottomEnd = 10.dp,
+                    ),
                     modifier = Modifier.weight(1f),
                 )
                 StatCard(
                     label = stringResource(R.string.stats_break),
                     value = durationLabel(todayBreak),
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer,
+                    accent = MaterialTheme.colorScheme.tertiary,
+                    shape = RoundedCornerShape(
+                        topStart = 10.dp,
+                        bottomStart = 10.dp,
+                        topEnd = 30.dp,
+                        bottomEnd = 30.dp,
+                    ),
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            Spacer(Modifier.height(26.dp))
-            Text(
-                text = stringResource(R.string.stats_last_week),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = durationLabel(weekAvg),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 40.sp,
-                    lineHeight = 44.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.stats_avg_focus),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-            BarChart(values = weekFocus, labels = weekDays.map { dayLabel(it) })
+            SettingsSectionTitle(stringResource(R.string.stats_last_week))
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Text(
+                        text = durationLabel(weekAvg),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 40.sp,
+                            lineHeight = 44.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.stats_avg_focus),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    BarChart(values = weekFocus, labels = weekDays.map { dayLabel(it) })
+                }
+            }
 
-            Spacer(Modifier.height(26.dp))
-            Text(
-                text = stringResource(R.string.stats_last_month),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = durationLabel(monthAvg),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 40.sp,
-                    lineHeight = 44.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.stats_avg_focus),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-            MiniChart(values = monthFocus)
+            SettingsSectionTitle(stringResource(R.string.stats_last_month))
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Text(
+                        text = durationLabel(monthAvg),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 40.sp,
+                            lineHeight = 44.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.stats_avg_focus),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    MiniChart(values = monthFocus)
+                }
+            }
 
             Spacer(Modifier.height(28.dp))
         }
@@ -173,22 +181,26 @@ private fun durationLabel(minutes: Int): String =
 private fun StatCard(
     label: String,
     value: String,
-    container: Color,
-    content: Color,
+    accent: Color,
+    shape: Shape,
     modifier: Modifier = Modifier,
 ) {
-    Surface(shape = RoundedCornerShape(22.dp), color = container, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = content.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
-                color = content,
+                color = accent,
             )
         }
     }
@@ -221,7 +233,7 @@ private fun BarChart(values: List<Int>, labels: List<String>) {
             values.forEachIndexed { index, value ->
                 val fraction by animateFloatAsState(
                     targetValue = if (value > 0) (value.toFloat() / maxValue).coerceIn(0.05f, 1f) else 0.02f,
-                    animationSpec = tween(if (motion) 520 else 0),
+                    animationSpec = tween(if (motion) TokiMotion.slowMs else 0),
                     label = "bar",
                 )
                 Column(

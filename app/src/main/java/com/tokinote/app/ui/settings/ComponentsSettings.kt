@@ -1,7 +1,5 @@
 package com.tokinote.app.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,16 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -30,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,12 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tokinote.app.R
 import com.tokinote.app.data.AppSettings
 import com.tokinote.app.data.FocusComponent
 import com.tokinote.app.data.UpdateChecker
+import com.tokinote.app.ui.components.TokiDialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -145,8 +138,8 @@ fun ComponentsSettings(
                 ),
         ) {
             Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -154,7 +147,6 @@ fun ComponentsSettings(
                         Text(
                             text = stringResource(R.string.component_focus_name),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -201,7 +193,6 @@ fun ComponentsSettings(
                                 Text(
                                     text = stringResource(R.string.component_enabled),
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = stringResource(R.string.component_enabled_hint),
@@ -215,6 +206,7 @@ fun ComponentsSettings(
                                     onUpdate { it.copy(focusComponentEnabled = enabled) }
                                     onComponentChanged()
                                 },
+                                colors = tokiSwitchColors(),
                             )
                         }
                         if (justEnabled && settings.focusComponentEnabled) {
@@ -283,15 +275,14 @@ fun ComponentsSettings(
             }
             Spacer(Modifier.height(12.dp))
             Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
                         text = stringResource(R.string.component_album_name),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -305,7 +296,6 @@ fun ComponentsSettings(
                             Text(
                                 text = stringResource(R.string.component_album_enabled),
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = stringResource(R.string.component_album_enabled_hint),
@@ -319,6 +309,7 @@ fun ComponentsSettings(
                                 onUpdate { it.copy(albumComponentEnabled = enabled) }
                                 onComponentChanged()
                             },
+                            colors = tokiSwitchColors(),
                         )
                     }
                 }
@@ -334,36 +325,33 @@ fun ComponentsSettings(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.component_delete_title)) },
-            text = { Text(stringResource(R.string.component_delete_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val ok = FocusComponent.delete(context)
-                        confirmDelete = false
-                        if (ok) {
-                            installed = false
-                            installedVersion = null
-                            justEnabled = false
-                            deleteFailed = false
-                            onUpdate { it.copy(focusComponentEnabled = false) }
-                            onComponentChanged()
-                        } else {
-                            deleteFailed = true
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.action_delete))
+        TokiDialog(
+            title = stringResource(R.string.component_delete_title),
+            onDismiss = { confirmDelete = false },
+            icon = Icons.Filled.Delete,
+            confirmText = stringResource(R.string.action_delete),
+            onConfirm = {
+                val ok = FocusComponent.delete(context)
+                confirmDelete = false
+                if (ok) {
+                    installed = false
+                    installedVersion = null
+                    justEnabled = false
+                    deleteFailed = false
+                    onUpdate { it.copy(focusComponentEnabled = false) }
+                    onComponentChanged()
+                } else {
+                    deleteFailed = true
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            confirmDestructive = true,
+        ) {
+            Text(
+                text = stringResource(R.string.component_delete_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

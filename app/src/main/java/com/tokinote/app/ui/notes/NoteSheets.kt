@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,7 +35,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -57,8 +55,16 @@ import com.tokinote.app.data.Label
 import com.tokinote.app.data.Note
 import com.tokinote.app.data.TextSize
 import com.tokinote.app.data.TextWeight
+import com.tokinote.app.ui.components.TokiDialog
 import com.tokinote.app.ui.components.segmentedShape
+import com.tokinote.app.ui.theme.tokiPillColor
 
+/**
+ * 笔记类 sheet 的统一容器：ModalBottomSheet 是独立窗口，
+ * 内容源玻璃跨窗口采样不可靠，不强套玻璃，走实色
+ * surfaceContainerLow + 顶圆角 28dp（深 #0E0E10 / 浅
+ * #F7F7F9，与页底拉开一阶）。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheetContainer(
@@ -72,7 +78,8 @@ fun SheetContainer(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -94,6 +101,11 @@ fun SheetTitle(text: String) {
     )
 }
 
+/**
+ * 分组列表行：surfaceContainer 容器底（sheet 的 Low 之上一
+ * 阶），非末行底部一道细分隔线从文字左缘起，与
+ * SegmentedListItem 同一语言。
+ */
 @Composable
 private fun SheetAction(
     icon: ImageVector,
@@ -101,19 +113,42 @@ private fun SheetAction(
     shape: Shape,
     onClick: () -> Unit,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    divider: Boolean = false,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(text = label, style = MaterialTheme.typography.titleMedium, color = tint)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(text = label, style = MaterialTheme.typography.titleMedium, color = tint)
+        }
+        if (divider) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 54.dp)
+                    .height(1.dp)
+                    .background(
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    ),
+            )
+        }
     }
 }
 
@@ -129,9 +164,9 @@ fun AttachSheet(
     SheetContainer(onDismiss = onDismiss) {
         SheetTitle(stringResource(R.string.attach_title))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SheetAction(Icons.Filled.Photo, stringResource(R.string.attach_photo), segmentedShape(0, 4), onPhoto)
-            SheetAction(Icons.Filled.Description, stringResource(R.string.attach_file), segmentedShape(1, 4), onFile)
-            SheetAction(Icons.Filled.LocationOn, stringResource(R.string.attach_location), segmentedShape(2, 4), onLocation)
+            SheetAction(Icons.Filled.Photo, stringResource(R.string.attach_photo), segmentedShape(0, 4), onPhoto, divider = true)
+            SheetAction(Icons.Filled.Description, stringResource(R.string.attach_file), segmentedShape(1, 4), onFile, divider = true)
+            SheetAction(Icons.Filled.LocationOn, stringResource(R.string.attach_location), segmentedShape(2, 4), onLocation, divider = true)
             SheetAction(Icons.Filled.Label, stringResource(R.string.attach_tags), segmentedShape(3, 4), onTags)
         }
     }
@@ -152,6 +187,7 @@ fun NoteOptionsSheet(
                 label = stringResource(if (note.pinned) R.string.action_unpin else R.string.action_pin),
                 shape = segmentedShape(0, 2),
                 onClick = onPin,
+                divider = true,
             )
             SheetAction(
                 icon = Icons.Filled.Delete,
@@ -180,12 +216,12 @@ private fun <T> SegmentedOptions(
                 onClick = { onSelect(value) },
                 shape = CircleShape,
                 color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
+                    tokiPillColor()
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                    MaterialTheme.colorScheme.surfaceContainer
                 },
                 contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -269,16 +305,20 @@ fun LabelSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
-        }
-
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            labels.forEach { label ->
+        } else Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp),
+        ) {
+            labels.forEachIndexed { index, label ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
                         .clickable { onToggle(label.id) }
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = label.id in selectedIds, onCheckedChange = { onToggle(label.id) })
@@ -296,6 +336,17 @@ fun LabelSheet(
                         )
                     }
                 }
+                if (index < labels.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 56.dp, end = 16.dp)
+                            .height(1.dp)
+                            .background(
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            ),
+                    )
+                }
             }
         }
 
@@ -308,7 +359,7 @@ fun LabelSheet(
                 onValueChange = { newLabel = it },
                 singleLine = true,
                 label = { Text(stringResource(R.string.label_new_hint)) },
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f),
             )
             IconButton(
@@ -318,34 +369,31 @@ fun LabelSheet(
                 },
                 enabled = newLabel.isNotBlank(),
             ) {
-                Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.label_add))
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.label_add),
+                    tint = if (newLabel.isNotBlank()) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
             }
         }
     }
 
     pendingDelete?.let { label ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.delete_label_title, label.name)) },
-            text = { Text(stringResource(R.string.delete_label_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteLabel(label.id)
-                        pendingDelete = null
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+        TokiDialog(
+            title = stringResource(R.string.delete_label_title, label.name),
+            subtitle = stringResource(R.string.delete_label_body),
+            icon = Icons.Filled.Delete,
+            confirmText = stringResource(R.string.action_delete),
+            confirmDestructive = true,
+            onConfirm = {
+                onDeleteLabel(label.id)
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { pendingDelete = null },
         )
     }
 }

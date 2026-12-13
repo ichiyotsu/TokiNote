@@ -3,7 +3,6 @@ package com.tokinote.app.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -14,7 +13,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -23,8 +21,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -32,16 +32,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,7 +56,8 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -69,8 +68,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tokinote.app.R
 import com.tokinote.app.data.AppViewModel
 import com.tokinote.app.data.FocusComponent
+import com.tokinote.app.ui.components.AvatarButton
+import com.tokinote.app.ui.components.ExpressiveTopBar
 import com.tokinote.app.ui.components.FloatingNavBar
 import com.tokinote.app.ui.components.NavActionButton
+import com.tokinote.app.ui.components.NavBarEntry
+import com.tokinote.app.ui.components.PredictiveBackPreview
+import com.tokinote.app.ui.components.predictiveBackTransform
+import com.tokinote.app.ui.components.rememberPredictiveBackState
 import com.tokinote.app.ui.focus.FocusMode
 import com.tokinote.app.ui.focus.FocusScreen
 import com.tokinote.app.ui.focus.FocusSummaryScreen
@@ -81,22 +86,27 @@ import com.tokinote.app.ui.notes.CalendarScreen
 import com.tokinote.app.ui.notes.JournalEditorScreen
 import com.tokinote.app.ui.notes.MediaViewerScreen
 import com.tokinote.app.ui.notes.TimelineScreen
-import com.tokinote.app.ui.settings.AboutScreen
-import com.tokinote.app.ui.settings.AppearanceSettings
-import com.tokinote.app.ui.settings.ComponentsSettings
-import com.tokinote.app.ui.settings.DataSettings
 import com.tokinote.app.ui.settings.ArchiveListScreen
-import com.tokinote.app.ui.settings.SettingsScreen
-import com.tokinote.app.ui.settings.SettingsSidebar
+import com.tokinote.app.ui.settings.SettingsSheet
 import com.tokinote.app.ui.settings.UpdateAnnouncementHost
 import com.tokinote.app.ui.theme.LocalBackdropBlur
 import com.tokinote.app.ui.theme.LocalHazeState
-import com.tokinote.app.ui.theme.tokiChrome
-import com.tokinote.app.ui.theme.tokiContentChrome
+import com.tokinote.app.ui.theme.tokiChromeGlassModifier
 import com.tokinote.app.ui.theme.tokiPageBackground
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
+/**
+ * 应用外壳（设计重构第二阶段，TokiUI for Music 结构）：
+ * 根 Box（纯页底色）→ 内容层 AnimatedContent 挂唯一
+ * hazeSource → 兄弟浮层（顶部标题栏、底部胶囊 + 新建钮、
+ * 设置 sheet、抽屉 scrim）。玻璃件全部在 hazeSource 子树
+ * 之外（hazeBlur 在 source 子树内会被抑制成平 veil）。
+ *
+ * 一级页只有笔记 / 专注 / 相册；设置改为两档 sheet，头像
+ * 入口在标题栏右侧（笔记页由其 TopSearchBar 头像经
+ * onOpenSettings 回调）。底栏独立圆钮恒为新建笔记。
+ */
 @Composable
 fun TokiNoteApp(viewModel: AppViewModel) {
     val context = LocalContext.current
@@ -111,22 +121,15 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         FocusComponent.installed(context)
     }
     val focusAvailable = settings.focusComponentEnabled && focusInstalled
-    // 相册组件是内置功能，不需要下载；开关一开，相册就从侧边栏移到到栏。
+    // 相册组件是内置功能，不需要下载；开关一开，相册就从侧边栏移到底栏。
     val albumAvailable = settings.albumComponentEnabled
-    val configuration = LocalConfiguration.current
-    val wideSettings = configuration.smallestScreenWidthDp >= 600 &&
-        configuration.screenWidthDp > configuration.screenHeightDp
 
     val focusViewModel: FocusViewModel = viewModel()
     val focusState by focusViewModel.state.collectAsStateWithLifecycle()
     val hazeState = rememberHazeState()
-    // 全 App 只有这一处定义玻璃（对照 TokiStudio 0.1.10）：固定尺寸的表面
-    // （独立按钮、编辑页顶栏）走 Backdrop 采样的 tokiChrome；尺寸会变的
-    // 底栏胶囊走内容源采样的 tokiContentChrome。之前这里手写 30dp + 自定
-    // tint，各页还另起炉灶（抽屉自带一份），现在全部收敛到 Glass.kt 的
-    // 固定配方（24dp + 统一 frost/fallback）。
-    val glass = tokiChrome(hazeState, backdropBlur = true)
-    val barGlass = tokiContentChrome(hazeState, backdropBlur = true)
+    // 全 App 玻璃统一配方：32dp 模糊 + 45% veil（Sources 输入，
+    // 禁止 Backdrop）。底栏 / 独立钮 / 编辑页顶栏共用同一份。
+    val chromeGlass = tokiChromeGlassModifier(hazeState)
 
     LaunchedEffect(settings) { focusViewModel.configure(settings) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -160,11 +163,14 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         ),
     ) { mutableStateListOf<Dest>(Dest.Notes) }
     val current = backStack.lastOrNull() ?: Dest.Notes
+    // selectedTab 映射：Timer / FocusSummary 归专注；归档 / 回收站
+    // 原归设置，设置改 sheet 后归笔记；编辑 / 日历 / 媒体归笔记；
+    // 旧设置目标（恢复拦截前短暂存在）归笔记。
     val selectedTab: Dest = when (current) {
-        is Dest.SettingsDetail -> Dest.Settings
         Dest.Timer, Dest.FocusSummary -> Dest.Focus
-        Dest.Archive, Dest.Trash -> Dest.Settings
+        Dest.Archive, Dest.Trash -> Dest.Notes
         is Dest.Editor, Dest.Calendar, is Dest.MediaViewer -> Dest.Notes
+        Dest.Settings, is Dest.SettingsDetail -> Dest.Notes
         else -> current
     }
     LaunchedEffect(focusAvailable) {
@@ -182,14 +188,48 @@ fun TokiNoteApp(viewModel: AppViewModel) {
             backStack.add(Dest.Notes)
         }
     }
-    var settingsSearch by remember { mutableStateOf(false) }
+
+    // 设置 sheet 状态；initialPage 供旧存档恢复直达详情页。
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsInitialPage by rememberSaveable { mutableStateOf<String?>(null) }
+    // 旧存档恢复拦截：返回栈含 Settings / SettingsDetail 时截断到
+    // 设置目标之前（空则笔记），并打开 sheet 到对应页（Settings
+    // 开首页，SettingsDetail 直达该详情页）。
+    LaunchedEffect(Unit) {
+        val settingsIndex = backStack.indexOfFirst {
+            it == Dest.Settings || it is Dest.SettingsDetail
+        }
+        if (settingsIndex >= 0) {
+            val restored = backStack[settingsIndex]
+            settingsInitialPage = (restored as? Dest.SettingsDetail)?.page?.name
+            while (backStack.size > settingsIndex) {
+                backStack.removeAt(backStack.lastIndex)
+            }
+            if (backStack.isEmpty()) backStack.add(Dest.Notes)
+            settingsOpen = true
+        }
+    }
+
     var previewOpen by remember { mutableStateOf(false) }
     var drawerOpen by remember { mutableStateOf(false) }
-    val showNavBar = (current.isTopLevel() || current is Dest.SettingsDetail) &&
-        !previewOpen && !drawerOpen
+    val showNavBar = current.isTopLevel() && !previewOpen && !drawerOpen
     val motion = LocalMotionEnabled.current
 
+    // 底栏条目按开关组装，顺序 笔记 / 专注 / 相册。
+    val navEntries = remember(focusAvailable, albumAvailable) {
+        buildList {
+            add(NavBarEntry(Dest.Notes, Icons.Rounded.StickyNote2, R.string.nav_notes))
+            if (focusAvailable) {
+                add(NavBarEntry(Dest.Focus, Icons.Rounded.Timer, R.string.nav_focus))
+            }
+            if (albumAvailable) {
+                add(NavBarEntry(Dest.Album, Icons.Rounded.Photo, R.string.nav_album))
+            }
+        }
+    }
+
     fun goBack() {
+        if (backStack.size <= 1) return
         val popped = backStack.removeAt(backStack.lastIndex)
         if (popped is Dest.Editor) viewModel.deleteIfBlank(popped.noteId)
     }
@@ -198,25 +238,282 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         backStack.add(Dest.Editor(noteId))
     }
 
-    BackHandler(enabled = backStack.size > 1) { goBack() }
+    // 预测性返回：内容层挂 predictiveBackTransform 做缩放预览；
+    // sheet 打开时由 TwoDetentSheet 内部预测返回处理关闭。
+    val predictiveBackState = rememberPredictiveBackState()
+    PredictiveBackPreview(
+        enabled = backStack.size > 1 && !settingsOpen,
+        state = predictiveBackState,
+        onBack = { goBack() },
+    )
+
+    // 页面 contentPadding：safeDrawing 基础上，一级页底部让出
+    // 浮动底栏（胶囊 72dp + 底边距 8dp + 间隔 8dp = 88dp）；
+    // 相册 / 专注顶部让出悬浮标题栏 64dp（状态栏已含在
+    // safeDrawing top 内）。笔记页页眉自理，不加顶部。
+    val layoutDirection = LocalLayoutDirection.current
+    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+    fun pagePadding(dest: Dest): PaddingValues = PaddingValues(
+        start = safePadding.calculateStartPadding(layoutDirection),
+        top = safePadding.calculateTopPadding() +
+            if (dest == Dest.Album || dest == Dest.Focus) 64.dp else 0.dp,
+        end = safePadding.calculateEndPadding(layoutDirection),
+        bottom = safePadding.calculateBottomPadding() +
+            if (dest.isTopLevel()) 88.dp else 0.dp,
+    )
 
     Box(modifier = Modifier.fillMaxSize().background(tokiPageBackground())) {
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
             LocalBackdropBlur provides true,
         ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            bottomBar = {
+            // 内容层：唯一 hazeSource，玻璃浮层全部是它的兄弟。
+            AnimatedContent(
+                targetState = current,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState)
+                    .predictiveBackTransform(predictiveBackState),
+                transitionSpec = {
+                    if (!motion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val fromIndex = navEntries.indexOfFirst { it.dest == initialState }
+                        val toIndex = navEntries.indexOfFirst { it.dest == targetState }
+                        when {
+                            // 一级页之间：按底栏条目顺序定方向横滑。
+                            fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex -> {
+                                val direction = if (toIndex > fromIndex) 1 else -1
+                                (slideInHorizontally(TokiMotion.tabSwitch()) {
+                                    direction * it / 3
+                                } + fadeIn(TokiMotion.fade())) togetherWith
+                                    (slideOutHorizontally(TokiMotion.tabSwitch()) {
+                                        -direction * it / 3
+                                    } + fadeOut(TokiMotion.fade()))
+                            }
+                            // 二级页前进 push。
+                            targetState.depth() > initialState.depth() -> {
+                                (slideInHorizontally(TokiMotion.push()) { it / 6 } +
+                                    fadeIn(TokiMotion.fade())) togetherWith
+                                    (slideOutHorizontally(TokiMotion.push()) { -it / 12 } +
+                                        fadeOut(TokiMotion.fade()))
+                            }
+                            // 后退 pop 反向。
+                            else -> {
+                                (slideInHorizontally(TokiMotion.pop()) { -it / 12 } +
+                                    fadeIn(TokiMotion.fade())) togetherWith
+                                    (slideOutHorizontally(TokiMotion.pop()) { it / 6 } +
+                                        fadeOut(TokiMotion.fade()))
+                            }
+                        }
+                    }
+                },
+                label = "tokinote-screen",
+            ) { dest ->
+                val padding = pagePadding(dest)
+                when (dest) {
+                    Dest.Notes -> TimelineScreen(
+                        notes = notes,
+                        groups = groups,
+                        folders = folders,
+                        labels = labels,
+                        settings = settings,
+                        showAlbumInDrawer = !albumAvailable,
+                        contentPadding = padding,
+                        onOpenNote = ::openNote,
+                        onOpenMedia = { noteId, index ->
+                            backStack.add(Dest.MediaViewer(noteId, index))
+                        },
+                        onOpenFocusStats = { backStack.add(Dest.FocusSummary) },
+                        onOpenSettings = {
+                            settingsInitialPage = null
+                            settingsOpen = true
+                        },
+                        onArchiveNote = viewModel::archive,
+                        onTrashNote = viewModel::trash,
+                        onTodoToggle = viewModel::toggleDone,
+                        onCreateGroup = viewModel::createGroup,
+                        onUpdateGroup = viewModel::updateGroup,
+                        onDeleteGroup = viewModel::deleteGroup,
+                        onCreateFolder = viewModel::createFolder,
+                        onUpdateFolder = viewModel::updateFolder,
+                        onDeleteFolder = viewModel::deleteFolder,
+                        onUpdateSettings = viewModel::updateSettings,
+                        onPreviewVisibilityChange = { previewOpen = it },
+                        onDrawerVisibilityChange = { drawerOpen = it },
+                    )
+
+                    Dest.Album -> AlbumScreen(
+                        notes = notes,
+                        contentPadding = padding,
+                        onOpenMedia = { noteId, index ->
+                            backStack.add(Dest.MediaViewer(noteId, index))
+                        },
+                    )
+
+                    Dest.Focus -> FocusScreen(
+                        state = focusState,
+                        contentPadding = padding,
+                        onToggle = {
+                            if (!focusState.running) requestNotificationPermission()
+                            focusViewModel.toggle()
+                        },
+                        onReset = focusViewModel::reset,
+                        onSkip = focusViewModel::skip,
+                        onOpenTimerSettings = { backStack.add(Dest.Timer) },
+                        onOpenFocusStats = { backStack.add(Dest.FocusSummary) },
+                        onScheduleIndefinite = { delayMs ->
+                            requestNotificationPermission()
+                            focusViewModel.scheduleIndefinite(delayMs)
+                        },
+                        onEnd = focusViewModel::end,
+                        onRecordEnded = { segment ->
+                            if (segment.mode == FocusMode.Focus) {
+                                viewModel.recordFocusSession(segment.minutes, segment.endedAt)
+                            } else {
+                                viewModel.recordBreakSession(segment.minutes, segment.endedAt)
+                            }
+                        },
+                    )
+
+                    // 旧设置目标仅在恢复拦截前短暂存在，渲染空页底。
+                    Dest.Settings, is Dest.SettingsDetail -> Box(Modifier.fillMaxSize())
+
+                    is Dest.Editor -> {
+                        val note = notes.firstOrNull { it.id == dest.noteId }
+                        if (note == null) {
+                            LaunchedEffect(dest) {
+                                if (backStack.lastOrNull() == dest) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                }
+                            }
+                        } else {
+                            JournalEditorScreen(
+                                note = note,
+                                labels = labels,
+                                showTime = settings.showTime,
+                                contentPadding = padding,
+                                onBack = { goBack() },
+                                onChange = viewModel::updateNote,
+                                onDelete = {
+                                    viewModel.deleteNote(note.id)
+                                    goBack()
+                                },
+                                onArchive = {
+                                    viewModel.archive(note.id)
+                                    goBack()
+                                },
+                                onCreateLabel = viewModel::addLabel,
+                                onDeleteLabel = viewModel::deleteLabel,
+                                onOpenMedia = { _, index ->
+                                    backStack.add(Dest.MediaViewer(note.id, index))
+                                },
+                            )
+                        }
+                    }
+
+                    Dest.Calendar -> CalendarScreen(
+                        notes = notes,
+                        contentPadding = padding,
+                        onOpenNote = ::openNote,
+                    )
+
+                    Dest.FocusSummary -> FocusSummaryScreen(
+                        sessions = sessions,
+                        contentPadding = padding,
+                        onBack = { goBack() },
+                    )
+
+                    Dest.Archive -> ArchiveListScreen(
+                        title = stringResource(R.string.archive_title),
+                        subtitle = stringResource(R.string.archive_subtitle),
+                        notes = notes.filter { it.archived },
+                        onBack = { goBack() },
+                        onRestore = viewModel::unarchive,
+                        onDelete = viewModel::trash,
+                        deleteLabel = stringResource(R.string.archive_delete),
+                    )
+
+                    Dest.Trash -> ArchiveListScreen(
+                        title = stringResource(R.string.trash_title),
+                        subtitle = stringResource(R.string.trash_subtitle),
+                        notes = notes.filter { it.deletedAt != null },
+                        onBack = { goBack() },
+                        onRestore = viewModel::restore,
+                        onDelete = viewModel::deletePermanently,
+                        deleteLabel = stringResource(R.string.archive_delete_forever),
+                    )
+
+                    Dest.Timer -> TimerSettingsScreen(
+                        settings = settings,
+                        contentPadding = padding,
+                        onBack = { goBack() },
+                        onUpdate = viewModel::updateSettings,
+                    )
+
+                    is Dest.MediaViewer -> {
+                        val note = notes.firstOrNull { it.id == dest.noteId }
+                        if (note == null) {
+                            LaunchedEffect(dest) {
+                                if (backStack.lastOrNull() == dest) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                }
+                            }
+                        } else {
+                            MediaViewerScreen(
+                                note = note,
+                                initialIndex = dest.index,
+                                onBack = { goBack() },
+                                onOpenNote = { id -> openNote(id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 顶部标题栏浮层：相册 / 专注一级页由外壳渲染悬浮
+            // 玻璃标题栏（标题 = 页名，trailing 头像进设置）；
+            // 笔记页保留其 TopSearchBar 作页眉。
+            AnimatedVisibility(
+                visible = current == Dest.Album || current == Dest.Focus,
+                enter = slideInVertically(
+                    if (motion) TokiMotion.surfaceEnter() else tween(0),
+                ) { -it / 2 } + fadeIn(if (motion) TokiMotion.fade() else tween(0)),
+                exit = slideOutVertically(
+                    if (motion) TokiMotion.menuExit() else tween(0),
+                ) { -it / 2 } + fadeOut(if (motion) TokiMotion.fade() else tween(0)),
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                ExpressiveTopBar(
+                    title = stringResource(
+                        if (current == Dest.Album) R.string.nav_album else R.string.nav_focus,
+                    ),
+                    modifier = Modifier.statusBarsPadding(),
+                    trailing = {
+                        AvatarButton(
+                            avatarEmoji = settings.avatarEmoji,
+                            avatarPath = settings.avatarPath,
+                            onClick = {
+                                settingsInitialPage = null
+                                settingsOpen = true
+                            },
+                        )
+                    },
+                )
+            }
+
+            // 底部胶囊 + 独立新建钮浮层：只在一级页显示，
+            // 预览 / 抽屉打开时隐藏。独立圆钮恒为新建笔记，
+            // 不再随 tab 换功能。
             AnimatedVisibility(
                 visible = showNavBar,
-                enter = slideInVertically(tween(if (motion) TokiMotion.standard else 0)) { it } + fadeIn(
-                    tween(if (motion) TokiMotion.standard else 0),
-                ),
-                exit = slideOutVertically(tween(if (motion) TokiMotion.quick else 0)) { it } + fadeOut(
-                    tween(if (motion) TokiMotion.quick else 0),
-                ),
+                enter = slideInVertically(
+                    if (motion) TokiMotion.surfaceEnter() else tween(0),
+                ) { it } + fadeIn(if (motion) TokiMotion.fade() else tween(0)),
+                exit = slideOutVertically(
+                    if (motion) TokiMotion.menuExit() else tween(0),
+                ) { it } + fadeOut(if (motion) TokiMotion.fade() else tween(0)),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 FloatingNavBar(
                     current = selectedTab,
@@ -227,351 +524,59 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                     modifier = Modifier
                         .navigationBarsPadding()
                         .padding(bottom = 8.dp),
-                    glass = barGlass,
-                    showFocus = focusAvailable,
-                    showAlbum = albumAvailable,
-                    action = if (selectedTab == Dest.Notes || selectedTab == Dest.Focus || selectedTab == Dest.Settings) {
-                        {
-                            androidx.compose.runtime.remember(selectedTab) { androidx.compose.animation.core.Animatable(0.55f) }.let { pop ->
-                                androidx.compose.runtime.LaunchedEffect(selectedTab) {
-                                    pop.animateTo(
-                                        1f,
-                                        androidx.compose.animation.core.spring(
-                                            dampingRatio = 0.5f,
-                                            stiffness = 420f,
-                                        ),
-                                    )
-                                }
-                                androidx.compose.foundation.layout.Box(
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = pop.value
-                                        scaleY = pop.value
-                                        alpha = pop.value.coerceIn(0f, 1f)
-                                    },
-                                ) {
-                            NavActionFor(
-                                tab = selectedTab,
-                                onNewNote = {
-                                    val note = viewModel.createNote()
-                                    openNote(note.id)
-                                },
-                                onOpenStats = { backStack.add(Dest.FocusSummary) },
-                                onOpenSettingsSearch = { settingsSearch = true },
-                                glass = glass,
-                            )
-                                }
-                            }
-                        }
-                    } else {
-                        null
+                    glass = chromeGlass,
+                    entries = navEntries,
+                    action = {
+                        NavActionButton(
+                            icon = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.entry_new),
+                            onClick = {
+                                val note = viewModel.createNote()
+                                openNote(note.id)
+                            },
+                            glass = chromeGlass,
+                        )
                     },
                 )
             }
-        },
-    ) { padding ->
-        AnimatedContent(
-            targetState = current,
-            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-            transitionSpec = {
-                if (!motion) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val forward = targetState.depth() >= initialState.depth()
-                    if (forward) {
-                        (slideInHorizontally(tween(TokiMotion.expressive)) { it / 10 } +
-                            fadeIn(tween(TokiMotion.standard))) togetherWith
-                            (slideOutHorizontally(tween(TokiMotion.quick)) { -it / 10 } +
-                                fadeOut(tween(TokiMotion.quick)))
-                    } else {
-                        (fadeIn(tween(TokiMotion.standard)) +
-                            scaleIn(initialScale = 0.98f, animationSpec = tween(TokiMotion.standard))) togetherWith
-                            (slideOutHorizontally(tween(TokiMotion.quick)) { it / 10 } +
-                                fadeOut(tween(TokiMotion.quick)))
-                    }
-                }
-            },
-            label = "tokinote-screen",
-        ) { dest ->
-            when (dest) {
-                Dest.Notes -> TimelineScreen(
-                    notes = notes,
-                    groups = groups,
-                    folders = folders,
-                    labels = labels,
-                    settings = settings,
-                    showAlbumInDrawer = !albumAvailable,
-                    contentPadding = padding,
-                    onOpenNote = ::openNote,
-                    onOpenMedia = { noteId, index -> backStack.add(Dest.MediaViewer(noteId, index)) },
-                    onOpenFocusStats = { backStack.add(Dest.FocusSummary) },
-                    onArchiveNote = viewModel::archive,
-                    onTrashNote = viewModel::trash,
-                    onTodoToggle = viewModel::toggleDone,
-                    onCreateGroup = viewModel::createGroup,
-                    onUpdateGroup = viewModel::updateGroup,
-                    onDeleteGroup = viewModel::deleteGroup,
-                    onCreateFolder = viewModel::createFolder,
-                    onUpdateFolder = viewModel::updateFolder,
-                    onDeleteFolder = viewModel::deleteFolder,
-                    onUpdateSettings = viewModel::updateSettings,
-                    onPreviewVisibilityChange = { previewOpen = it },
-                    onDrawerVisibilityChange = { drawerOpen = it },
-                )
 
-                Dest.Album -> AlbumScreen(
-                    notes = notes,
-                    contentPadding = padding,
-                    onOpenMedia = { noteId, index -> backStack.add(Dest.MediaViewer(noteId, index)) },
-                )
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(160)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                DrawerSystemBarScrim()
+            }
 
-                Dest.Focus -> FocusScreen(
-                    state = focusState,
-                    contentPadding = padding,
-                    onToggle = {
-                        if (!focusState.running) requestNotificationPermission()
-                        focusViewModel.toggle()
-                    },
-                    onReset = focusViewModel::reset,
-                    onSkip = focusViewModel::skip,
-                    onOpenTimerSettings = { backStack.add(Dest.Timer) },
-                    onScheduleIndefinite = { delayMs ->
-                        requestNotificationPermission()
-                        focusViewModel.scheduleIndefinite(delayMs)
-                    },
-                    onEnd = focusViewModel::end,
-                    onRecordEnded = { segment ->
-                        if (segment.mode == FocusMode.Focus) {
-                            viewModel.recordFocusSession(segment.minutes, segment.endedAt)
-                        } else {
-                            viewModel.recordBreakSession(segment.minutes, segment.endedAt)
-                        }
-                    },
-                )
-
-                Dest.Settings -> SettingsScreen(
-                    searchActive = settingsSearch,
-                    onCloseSearch = { settingsSearch = false },
+            // 设置 sheet 浮层（兄弟层，玻璃采样内容根）。
+            if (settingsOpen) {
+                SettingsSheet(
                     settings = settings,
                     noteCount = notes.size,
-                    contentPadding = padding,
-                    onOpen = { page -> backStack.add(Dest.SettingsDetail(page)) },
+                    dataNoteCount = notes.count { !it.archived && it.deletedAt == null },
+                    archiveCount = notes.count { it.archived },
+                    trashCount = notes.count { it.deletedAt != null },
+                    importedCount = notes.count { note ->
+                        groups.any { it.name == "导入" && note.id in it.noteIds }
+                    },
+                    hazeState = hazeState,
+                    onDismiss = { settingsOpen = false },
+                    onOpenArchive = { backStack.add(Dest.Archive) },
+                    onOpenTrash = { backStack.add(Dest.Trash) },
+                    onUpdateSettings = viewModel::updateSettings,
+                    onComponentChanged = { componentRevision++ },
+                    onImportDocx = viewModel::importDocx,
+                    onExportDocx = viewModel::exportDocx,
+                    onCloudUpload = viewModel::cloudUpload,
+                    onCloudRestore = viewModel::cloudRestore,
+                    exportJson = viewModel::exportJson,
+                    onClearAll = viewModel::clearAll,
+                    initialPage = settingsInitialPage?.let {
+                        runCatching { SettingsPage.valueOf(it) }.getOrNull()
+                    },
                 )
-
-                is Dest.Editor -> {
-                    val note = notes.firstOrNull { it.id == dest.noteId }
-                    if (note == null) {
-                        LaunchedEffect(dest) {
-                            if (backStack.lastOrNull() == dest) {
-                                backStack.removeAt(backStack.lastIndex)
-                            }
-                        }
-                    } else {
-                        JournalEditorScreen(
-                            note = note,
-                            labels = labels,
-                            showTime = settings.showTime,
-                            contentPadding = padding,
-                            glass = glass,
-                            onBack = { goBack() },
-                            onChange = viewModel::updateNote,
-                            onDelete = {
-                                viewModel.deleteNote(note.id)
-                                goBack()
-                            },
-                            onArchive = {
-                                viewModel.archive(note.id)
-                                goBack()
-                            },
-                            onCreateLabel = viewModel::addLabel,
-                            onDeleteLabel = viewModel::deleteLabel,
-                            onOpenMedia = { _, index -> backStack.add(Dest.MediaViewer(note.id, index)) },
-                        )
-                    }
-                }
-
-                Dest.Calendar -> CalendarScreen(
-                    notes = notes,
-                    contentPadding = padding,
-                    onOpenNote = ::openNote,
-                )
-
-                Dest.FocusSummary -> FocusSummaryScreen(
-                    sessions = sessions,
-                    contentPadding = padding,
-                    onBack = { goBack() },
-                )
-
-                Dest.Archive -> ArchiveListScreen(
-                    title = stringResource(R.string.archive_title),
-                    subtitle = stringResource(R.string.archive_subtitle),
-                    notes = notes.filter { it.archived },
-                    onBack = { goBack() },
-                    onRestore = viewModel::unarchive,
-                    onDelete = viewModel::trash,
-                    deleteLabel = stringResource(R.string.archive_delete),
-                )
-
-                Dest.Trash -> ArchiveListScreen(
-                    title = stringResource(R.string.trash_title),
-                    subtitle = stringResource(R.string.trash_subtitle),
-                    notes = notes.filter { it.deletedAt != null },
-                    onBack = { goBack() },
-                    onRestore = viewModel::restore,
-                    onDelete = viewModel::deletePermanently,
-                    deleteLabel = stringResource(R.string.archive_delete_forever),
-                )
-
-                Dest.Timer -> TimerSettingsScreen(
-                    settings = settings,
-                    contentPadding = padding,
-                    onBack = { goBack() },
-                    onUpdate = viewModel::updateSettings,
-                )
-
-                is Dest.MediaViewer -> {
-                    val note = notes.firstOrNull { it.id == dest.noteId }
-                    if (note == null) {
-                        LaunchedEffect(dest) {
-                            if (backStack.lastOrNull() == dest) backStack.removeAt(backStack.lastIndex)
-                        }
-                    } else {
-                        MediaViewerScreen(
-                            note = note,
-                            initialIndex = dest.index,
-                            onBack = { goBack() },
-                            onOpenNote = { id -> openNote(id) },
-                        )
-                    }
-                }
-
-                is Dest.SettingsDetail -> {
-                    val page = dest.page
-                    if (wideSettings) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(padding),
-                        ) {
-                            SettingsSidebar(
-                                selected = page,
-                                onSelect = { selected ->
-                                    backStack[backStack.lastIndex] = Dest.SettingsDetail(selected)
-                                },
-                                modifier = Modifier.weight(3f),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(7f)
-                                    .fillMaxSize(),
-                            ) {
-                                when (page) {
-                                    SettingsPage.Appearance -> AppearanceSettings(
-                                        settings = settings,
-                                        contentPadding = PaddingValues(0.dp),
-                                        onBack = { goBack() },
-                                        onUpdate = viewModel::updateSettings,
-                                        showHeader = false,
-                                    )
-
-                                    SettingsPage.Components -> ComponentsSettings(
-                                        settings = settings,
-                                        contentPadding = PaddingValues(0.dp),
-                                        onBack = { goBack() },
-                                        onUpdate = viewModel::updateSettings,
-                                        onComponentChanged = { componentRevision++ },
-                                        showHeader = false,
-                                    )
-
-                                    SettingsPage.Data -> DataSettings(
-                                        noteCount = notes.count { !it.archived && it.deletedAt == null },
-                                        archiveCount = notes.count { it.archived },
-                                        trashCount = notes.count { it.deletedAt != null },
-                                        importedCount = notes.count { note ->
-                                            groups.any { it.name == "导入" && note.id in it.noteIds }
-                                        },
-                                        settings = settings,
-                                        onOpenArchive = { backStack.add(Dest.Archive) },
-                                        onOpenTrash = { backStack.add(Dest.Trash) },
-                                        contentPadding = PaddingValues(0.dp),
-                                        onBack = { goBack() },
-                                        onImportDocx = viewModel::importDocx,
-                                        onExportDocx = viewModel::exportDocx,
-                                        onCloudUpload = viewModel::cloudUpload,
-                                        onCloudRestore = viewModel::cloudRestore,
-                                        onUpdateSettings = viewModel::updateSettings,
-                                        exportJson = viewModel::exportJson,
-                                        onClearAll = viewModel::clearAll,
-                                        showHeader = false,
-                                    )
-
-                                    SettingsPage.About -> AboutScreen(
-                                        settings = settings,
-                                        onUpdate = viewModel::updateSettings,
-                                        contentPadding = PaddingValues(0.dp),
-                                        onBack = { goBack() },
-                                        showHeader = false,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        when (page) {
-                            SettingsPage.Appearance -> AppearanceSettings(
-                                settings = settings,
-                                contentPadding = padding,
-                                onBack = { goBack() },
-                                onUpdate = viewModel::updateSettings,
-                            )
-
-                            SettingsPage.Components -> ComponentsSettings(
-                                settings = settings,
-                                contentPadding = padding,
-                                onBack = { goBack() },
-                                onUpdate = viewModel::updateSettings,
-                                onComponentChanged = { componentRevision++ },
-                            )
-
-                            SettingsPage.Data -> DataSettings(
-                                noteCount = notes.count { !it.archived && it.deletedAt == null },
-                                archiveCount = notes.count { it.archived },
-                                trashCount = notes.count { it.deletedAt != null },
-                                importedCount = notes.count { note ->
-                                    groups.any { it.name == "导入" && note.id in it.noteIds }
-                                },
-                                settings = settings,
-                                onOpenArchive = { backStack.add(Dest.Archive) },
-                                onOpenTrash = { backStack.add(Dest.Trash) },
-                                contentPadding = padding,
-                                onBack = { goBack() },
-                                onImportDocx = viewModel::importDocx,
-                                onExportDocx = viewModel::exportDocx,
-                                onCloudUpload = viewModel::cloudUpload,
-                                onCloudRestore = viewModel::cloudRestore,
-                                onUpdateSettings = viewModel::updateSettings,
-                                exportJson = viewModel::exportJson,
-                                onClearAll = viewModel::clearAll,
-                            )
-
-                            SettingsPage.About -> AboutScreen(
-                                settings = settings,
-                                onUpdate = viewModel::updateSettings,
-                                contentPadding = padding,
-                                onBack = { goBack() },
-                            )
-                        }
-                    }
-                }
-                }
             }
-        }
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(160)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            DrawerSystemBarScrim()
-        }
         }
     }
 
@@ -595,39 +600,5 @@ private fun DrawerSystemBarScrim() {
                 .windowInsetsBottomHeight(WindowInsets.navigationBars)
                 .background(Color.Black.copy(alpha = 0.42f)),
         )
-    }
-}
-
-@Composable
-private fun NavActionFor(
-    tab: Dest,
-    onNewNote: () -> Unit,
-    onOpenStats: () -> Unit,
-    onOpenSettingsSearch: () -> Unit,
-    glass: Modifier,
-) {
-    when (tab) {
-        Dest.Notes -> NavActionButton(
-            icon = Icons.Filled.Add,
-            contentDescription = stringResource(R.string.entry_new),
-            onClick = onNewNote,
-            glass = glass,
-        )
-
-        Dest.Settings -> NavActionButton(
-            icon = Icons.Filled.Search,
-            contentDescription = "搜索设置",
-            onClick = onOpenSettingsSearch,
-            glass = glass,
-        )
-
-        Dest.Focus -> NavActionButton(
-            icon = Icons.Filled.BarChart,
-            contentDescription = stringResource(R.string.focus_summary),
-            onClick = onOpenStats,
-            glass = glass,
-        )
-
-        else -> Unit
     }
 }

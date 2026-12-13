@@ -25,19 +25,18 @@ val Micro5Charted = FontFamily(
 )
 
 /**
- * 字重只用两档（对照 TokiStudio 0.1.10 / TokiUI 0.2.0-b1）：
- * 标题、标签用 FontWeight.Bold（wght 700）；正文用 FontWeight.Normal（wght 400）。
- * 层级靠字号和行距，不再在 regular / medium / semiBold 之间混档。
- * 15 个 emphasized 样式一并补齐，之前只有 15 个基础样式。
+ * 全应用 Bold（设计重构第一阶段，对齐 TokiUI for Music 的全局粗体）：
+ * 15 个基础样式 + 15 个 emphasized 样式全部 FontWeight.Bold，
+ * 正文 bodyLarge / Medium / Small 也不例外。层级靠字号、行距与
+ * 颜色区分，不再靠字重。字体族仍由 withFont 注入（用户可选字体保留）。
  */
 fun Typography.withFont(family: FontFamily): Typography {
     fun TextStyle.bold() = copy(fontFamily = family, fontWeight = FontWeight.Bold)
-    fun TextStyle.regular() = copy(fontFamily = family, fontWeight = FontWeight.Normal)
     return Typography(
         displayLarge = displayLarge.bold(), displayMedium = displayMedium.bold(), displaySmall = displaySmall.bold(),
         headlineLarge = headlineLarge.bold(), headlineMedium = headlineMedium.bold(), headlineSmall = headlineSmall.bold(),
         titleLarge = titleLarge.bold(), titleMedium = titleMedium.bold(), titleSmall = titleSmall.bold(),
-        bodyLarge = bodyLarge.regular(), bodyMedium = bodyMedium.regular(), bodySmall = bodySmall.regular(),
+        bodyLarge = bodyLarge.bold(), bodyMedium = bodyMedium.bold(), bodySmall = bodySmall.bold(),
         labelLarge = labelLarge.bold(), labelMedium = labelMedium.bold(), labelSmall = labelSmall.bold(),
         displayLargeEmphasized = displayLargeEmphasized.bold(), displayMediumEmphasized = displayMediumEmphasized.bold(), displaySmallEmphasized = displaySmallEmphasized.bold(),
         headlineLargeEmphasized = headlineLargeEmphasized.bold(), headlineMediumEmphasized = headlineMediumEmphasized.bold(), headlineSmallEmphasized = headlineSmallEmphasized.bold(),
@@ -83,7 +82,7 @@ val TokiTypography: Typography = Typography()
         ),
         bodyLarge = Typography().bodyLarge.copy(
             fontFamily = GoogleSansFlex,
-            fontWeight = FontWeight.Normal,
+            fontWeight = FontWeight.Bold,
             lineHeight = 26.sp,
         ),
         labelLarge = Typography().labelLarge.copy(

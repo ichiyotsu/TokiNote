@@ -1,28 +1,21 @@
 package com.tokinote.app.ui.notes
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,21 +25,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
+import com.tokinote.app.ui.components.AvatarButton
+import com.tokinote.app.ui.components.TokiLongPressLabel
+import com.tokinote.app.ui.theme.TokiScrollChipBackdrop
 
 enum class HomeTab { Notes, Album, Stats }
 
 enum class HomeViewMode { List, Grid }
 
 /**
- * 主页控制区：导航、搜索、查看方式、排序、头像各自独立。
- * 只有搜索框有半透明底（无描边），其余都是独立悬浮按钮。
+ * 笔记页页眉（设计重构第三阶段）：分离式玻璃件一排——左侧
+ * 56dp 玻璃圆菜单钮、中间玻璃搜索胶囊、右侧 56dp 头像钮
+ * （AvatarButton，点按进设置 sheet），与相册 / 专注的悬浮
+ * 标题栏同一语言。玻璃统一配方 32dp 模糊 + 45% veil，恒带
+ * 磨砂、不随滚动淡入淡出。
+ *
+ * 树位置：本组件位于 TimelineScreen 内容 hazeSource 盒之外、
+ * 与内容同级的兄弟浮层，玻璃采样本页 hazeState（由
+ * TimelineScreen 以 LocalHazeState 提供），不被防递归抑制。
+ * 视图 / 排序是搜索胶囊内的普通图标钮（不再各占一个玻璃
+ * 圆，窄屏下搜索框才有宽度），长按标签在下方。
  */
 @Composable
 fun TopSearchBar(
@@ -58,131 +62,134 @@ fun TopSearchBar(
     onToggleSort: () -> Unit,
     avatarEmoji: String,
     avatarPath: String = "",
-    backdropProgress: Float = 0f,
     showViewSort: Boolean,
     onMenu: () -> Unit,
     onAvatar: () -> Unit,
-    glass: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-                .graphicsLayer {
-                    alpha = backdropProgress.coerceIn(0f, 1f) * 0.98f
-                    scaleY = 0.92f + 0.08f * backdropProgress.coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                }
-                .clip(RoundedCornerShape(30.dp))
-                .then(glass),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
         TopActionButton(
             icon = Icons.Filled.Menu,
             contentDescription = stringResource(R.string.drawer_open),
             tooltip = stringResource(R.string.tooltip_navigation),
             onClick = onMenu,
-            showSurface = false,
         )
-        Spacer(Modifier.width(6.dp))
-        Row(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
-                .clip(CircleShape)
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainer.copy(
-                        alpha = 0.58f * (1f - backdropProgress.coerceIn(0f, 1f)),
-                    ),
-                )
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(56.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 16.sp,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.search_tokinote),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                },
+            // 玻璃层 matchParentSize 兄弟层，内容行是唯一
+            // 撑尺寸的子项（fillMaxSize 会把胶囊撑爆）。
+            TokiScrollChipBackdrop(
+                shape = CircleShape,
+                modifier = Modifier.matchParentSize(),
             )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(30.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.search_tokinote),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        inner()
+                    },
+                )
+                if (query.isNotEmpty()) {
+                    SearchBarIconButton(
+                        icon = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.close_search),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(17.dp),
+                        tooltip = stringResource(R.string.close_search),
+                        onClick = { onQueryChange("") },
+                    )
+                }
+                if (showViewSort) {
+                    SearchBarIconButton(
+                        icon = if (viewMode == HomeViewMode.Grid) {
+                            Icons.Filled.ViewAgenda
+                        } else {
+                            Icons.Filled.GridView
+                        },
+                        contentDescription = stringResource(
+                            if (viewMode == HomeViewMode.Grid) {
+                                R.string.view_list
+                            } else {
+                                R.string.view_grid
+                            },
+                        ),
+                        tooltip = stringResource(R.string.tooltip_view_mode),
+                        onClick = onToggleView,
+                    )
+                    SearchBarIconButton(
+                        icon = Icons.Filled.SwapVert,
+                        contentDescription = stringResource(
+                            if (sortAscending) R.string.sort_descending else R.string.sort_ascending,
+                        ),
+                        tooltip = stringResource(R.string.tooltip_sort),
+                        onClick = onToggleSort,
                     )
                 }
             }
         }
-        if (showViewSort) {
-            Spacer(Modifier.width(4.dp))
-            TopActionButton(
-                icon = if (viewMode == HomeViewMode.Grid) {
-                    Icons.Filled.ViewAgenda
-                } else {
-                    Icons.Filled.GridView
-                },
-                contentDescription = stringResource(
-                    if (viewMode == HomeViewMode.Grid) R.string.view_list else R.string.view_grid,
-                ),
-                tooltip = stringResource(R.string.tooltip_view_mode),
-                onClick = onToggleView,
-                size = 40.dp,
-                iconSize = 19.dp,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                showSurface = false,
-            )
-            Spacer(Modifier.width(4.dp))
-            TopActionButton(
-                icon = Icons.Filled.SwapVert,
-                contentDescription = stringResource(
-                    if (sortAscending) R.string.sort_descending else R.string.sort_ascending,
-                ),
-                tooltip = stringResource(R.string.tooltip_sort),
-                onClick = onToggleSort,
-                size = 40.dp,
-                iconSize = 19.dp,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                showSurface = false,
-            )
-            Spacer(Modifier.width(4.dp))
-        }
-        TopAvatarButton(
-            emoji = avatarEmoji,
+        AvatarButton(
+            avatarEmoji = avatarEmoji,
             avatarPath = avatarPath,
-            tooltip = stringResource(R.string.tooltip_profile),
             onClick = onAvatar,
         )
+    }
+}
+
+/** 搜索胶囊内的图标钮：无独立玻璃底，长按标签在下方。 */
+@Composable
+private fun SearchBarIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tooltip: String,
+    onClick: () -> Unit,
+) {
+    TokiLongPressLabel(tooltip, below = true) {
+        IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

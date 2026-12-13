@@ -179,7 +179,7 @@ class TokiStore(context: Context) {
                     }
                 }.orEmpty(),
                 syncFolderUri = json.optString("syncFolderUri", ""),
-                dynamicColor = json.optBoolean("dynamicColor", true),
+                dynamicColor = json.optBoolean("dynamicColor", false),
                 colorPreset = runCatching {
                     ColorPreset.valueOf(json.optString("colorPreset", ColorPreset.Matcha.name))
                 }.getOrDefault(ColorPreset.Matcha),

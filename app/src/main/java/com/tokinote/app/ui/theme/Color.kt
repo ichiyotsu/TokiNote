@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
-// Palette taken from Tomato (nsh07), which follows Material 3 Expressive tokens.
+// 主色家族（Matcha 绿，取自 Tomato 的 Material 3 Expressive tokens）：
+// 设计重构后中性面改走下方 TokiUI for Music 固定色板，这里只保留
+// primary / tertiary 等主色系数值供 Theme 的固定色板与预设引用。
+// 旧的中性面常量（backgroundLight 等）保留兼容，不再决定页面底色。
 val primaryLight = Color(0xFF4C662B)
 val onPrimaryLight = Color(0xFFFFFFFF)
 val primaryContainerLight = Color(0xFFCDEDA3)
@@ -76,6 +79,39 @@ val surfaceContainerLowDark = Color(0xFF1A1C16)
 val surfaceContainerDark = Color(0xFF1E201A)
 val surfaceContainerHighDark = Color(0xFF282B24)
 val surfaceContainerHighestDark = Color(0xFF33362E)
+
+/**
+ * TokiUI for Music 固定色板（设计重构第一阶段）：深浅成对的中性面，
+ * 数值与 TokiMusic 现行 TokiMusicColors 一致。固定色板只提供中性面
+ * （页底 / 卡片 / surfaceContainer 阶梯 / pill / 次级 / 错误），
+ * primary 与 tertiary 仍由用户的 colorPreset 决定（默认 Matcha 绿）。
+ */
+// 深色：纯黑页底、卡片 #1C1C1E、高一阶 #2C2C2E、pill 灰紫 #54545F。
+val TokiBlack: Color = Color(0xFF000000)
+val TokiCard: Color = Color(0xFF1C1C1E)
+val TokiSurfaceHigh: Color = Color(0xFF2C2C2E)
+/** 选中 tab 的 pill：比底栏玻璃浅的灰紫，选中态靠它 + 图标形状区分。 */
+val TokiPill: Color = Color(0xFF54545F)
+/** 深色次级文本。 */
+val TokiSecondary: Color = Color(0xFF8E8E93)
+/** 错误 / 退出红，深浅模式同值。 */
+val TokiErrorRed: Color = Color(0xFFFF3B30)
+
+// 浅色：纯白页底、墨色正文、卡片 #F2F2F4、高一阶 #E9E9ED、pill 浅灰紫。
+/** 浅色正文墨色（与深色卡片 #1C1C1E 同值，深底浅字 / 浅底深字成对）。 */
+val TokiInk: Color = Color(0xFF1C1C1E)
+/** 浅色卡片色（深色 TokiCard 的浅色对应）。 */
+val TokiCardLight: Color = Color(0xFFF2F2F4)
+/** 浅色高一阶表面（深色 TokiSurfaceHigh 的浅色对应）。 */
+val TokiSurfaceHighLight: Color = Color(0xFFE9E9ED)
+/** 浅色选中 pill：浅灰紫，压在白色玻璃底栏上能分清选中态。 */
+val TokiPillLight: Color = Color(0xFFD9D6E2)
+/** 浅色次级文本：深色 #8E8E93 在白底上太浅，压深一档。 */
+val TokiSecondaryLight: Color = Color(0xFF6E6E73)
+
+/** 底栏选中 pill 色（按当前明暗取）：深色 #54545F / 浅色 #D9D6E2。 */
+@Composable
+fun tokiPillColor(): Color = if (LocalDarkTheme.current) TokiPill else TokiPillLight
 
 /**
  * Note card tints, in the spirit of Google Keep's paper colors but harmonised with the

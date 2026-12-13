@@ -54,10 +54,10 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -65,6 +65,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,8 +77,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -99,11 +103,16 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.data.TextWeight
 import com.tokinote.app.ui.TokiMotion
 import com.tokinote.app.ui.components.GlassIconButton
+import com.tokinote.app.ui.components.TokiDialog
+import com.tokinote.app.ui.components.TokiLongPressLabel
 import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalChipShape
 import com.tokinote.app.ui.theme.LocalIslandShape
-import com.tokinote.app.ui.theme.labelInk
+import com.tokinote.app.ui.theme.LocalHazeState
 import com.tokinote.app.ui.theme.labelTint
+import com.tokinote.app.ui.theme.tokiChromeGlassModifier
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -124,7 +133,6 @@ fun JournalEditorScreen(
     labels: List<Label>,
     showTime: Boolean,
     contentPadding: PaddingValues,
-    glass: Modifier = Modifier,
     onBack: () -> Unit,
     onChange: (Note) -> Unit,
     onDelete: () -> Unit,
@@ -205,15 +213,20 @@ fun JournalEditorScreen(
     }
     val titleSize by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (collapsed) 23f else 30f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = 0.62f,
-            stiffness = 380f,
-        ),
+        animationSpec = TokiMotion.standard(),
         label = "editorTitleSize",
     )
+    // 页内玻璃用本页 HazeState：滚动列注册为 source，头部/工具岛是其
+    // 兄弟浮层，采样本页内容得真模糊。外壳传入的 glass 采样外壳 source，
+    // 而本页就在外壳 source 子树内，模糊会被防递归抑制只剩 veil，故不用。
+    val editorHazeState = rememberHazeState()
+    val editorGlass = tokiChromeGlassModifier(editorHazeState)
     var headerHeight by remember { mutableStateOf(0.dp) }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalHazeState provides editorHazeState,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -231,6 +244,7 @@ fun JournalEditorScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .hazeSource(editorHazeState)
                     .verticalScroll(scrollState)
                     .padding(top = 72.dp, bottom = 130.dp)
                     .padding(horizontal = 22.dp),
@@ -295,17 +309,11 @@ fun JournalEditorScreen(
                     AnimatedVisibility(
                         visible = !collapsed,
                         enter = expandVertically(
-                            animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = 0.55f,
-                                stiffness = 460f,
-                            ),
-                        ) + fadeIn(tween(180)),
+                            animationSpec = TokiMotion.menuEnter(),
+                        ) + fadeIn(tween(TokiMotion.quickMs)),
                         exit = shrinkVertically(
-                            animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = 0.8f,
-                                stiffness = 420f,
-                            ),
-                        ) + fadeOut(tween(120)),
+                            animationSpec = TokiMotion.menuExit(),
+                        ) + fadeOut(TokiMotion.exitTween()),
                     ) {
                         Row(
                             modifier = Modifier
@@ -437,11 +445,17 @@ fun JournalEditorScreen(
                 .zIndex(2f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                // 磨砂常开，不随滚动淡入淡出（对照 TokiStudio 0.1.10 的
-                // TokiScrollChipBackdrop）：glass 自带 22% 表面色 overlay，
-                // 不再叠一层随 collapseProgress 变化的实色 tint，那层正是
-                // 之前「滑动后磨砂消失」的根源之一。
-                .then(glass)
+                // 统一玻璃配方（本页 HazeState：32dp 模糊 + 45% veil），
+                // 磨砂常开不随滚动淡入淡出；底边描边保证边缘可辨。
+                .then(editorGlass)
+                .drawBehind {
+                    drawLine(
+                        color = colors.outlineVariant.copy(alpha = 0.45f),
+                        start = Offset(0f, size.height - 1.dp.toPx()),
+                        end = Offset(size.width, size.height - 1.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -473,17 +487,11 @@ fun JournalEditorScreen(
                 androidx.compose.animation.AnimatedVisibility(
                     visible = collapsed,
                     enter = expandHorizontally(
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 0.55f,
-                            stiffness = 420f,
-                        ),
-                    ) + fadeIn(tween(180)),
+                        animationSpec = TokiMotion.menuEnter(),
+                    ) + fadeIn(tween(TokiMotion.quickMs)),
                     exit = shrinkHorizontally(
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 0.8f,
-                            stiffness = 420f,
-                        ),
-                    ) + fadeOut(tween(120)),
+                        animationSpec = TokiMotion.menuExit(),
+                    ) + fadeOut(TokiMotion.exitTween()),
                 ) {
                     Text(
                         text = note.title.ifBlank { stringResource(R.string.note_untitled) },
@@ -506,6 +514,10 @@ fun JournalEditorScreen(
                 val moreInteraction = remember {
                     androidx.compose.foundation.interaction.MutableInteractionSource()
                 }
+                TokiLongPressLabel(
+                    stringResource(R.string.editor_more),
+                    below = true,
+                ) {
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -533,9 +545,14 @@ fun JournalEditorScreen(
                         modifier = Modifier.size(22.dp),
                     )
                 }
+                }
                 val saveInteraction = remember {
                     androidx.compose.foundation.interaction.MutableInteractionSource()
                 }
+                TokiLongPressLabel(
+                    stringResource(R.string.action_save),
+                    below = true,
+                ) {
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -566,6 +583,7 @@ fun JournalEditorScreen(
                         modifier = Modifier.size(26.dp),
                     )
                 }
+                }
             }
         }
 
@@ -582,7 +600,7 @@ fun JournalEditorScreen(
             }
             val rotation by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = if (toolsExpanded) 45f else 0f,
-                animationSpec = TokiMotion.emphasized,
+                animationSpec = TokiMotion.menuEnter(),
                 label = "toolToggle",
             )
             // 工具岛的宽度只由下面的 AnimatedVisibility 驱动。
@@ -599,11 +617,17 @@ fun JournalEditorScreen(
                 modifier = Modifier
                     .height(68.dp)
                     .clip(LocalIslandShape.current)
-                    .background(toolbarTint.copy(alpha = 0.94f))
-                    .border(1.dp, accent.copy(alpha = 0.22f), LocalIslandShape.current)
+                    .then(editorGlass)
+                    .background(toolbarTint.copy(alpha = 0.55f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        LocalIslandShape.current,
+                    )
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                TokiLongPressLabel(stringResource(R.string.editor_tools)) {
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -628,24 +652,19 @@ fun JournalEditorScreen(
                             .size(24.dp),
                     )
                 }
+                }
                 AnimatedVisibility(
                     visible = toolsExpanded,
                     // 从 + 按钮右侧展开、向 + 按钮收起，左右两边不再各管各的；
                     // 展开和收起用同一套弹簧，收起时不再冲过头。
                     enter = expandHorizontally(
                         expandFrom = Alignment.Start,
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 0.85f,
-                            stiffness = 420f,
-                        ),
-                    ) + fadeIn(tween(TokiMotion.standard)),
+                        animationSpec = TokiMotion.cirroSpring(300, 0f),
+                    ) + fadeIn(tween(TokiMotion.standardMs)),
                     exit = shrinkHorizontally(
                         shrinkTowards = Alignment.Start,
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 0.85f,
-                            stiffness = 420f,
-                        ),
-                    ) + fadeOut(tween(TokiMotion.quick)),
+                        animationSpec = TokiMotion.cirroSpring(300, 0f),
+                    ) + fadeOut(tween(TokiMotion.quickMs)),
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 6.dp),
@@ -698,7 +717,7 @@ fun JournalEditorScreen(
             }
         }
     }
-
+    }
 
     if (showFormat) {
         FormatSheet(
@@ -1020,45 +1039,30 @@ private fun NoteInfoSheet(
     }
 
     if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = {
+        TokiDialog(
+            title = stringResource(R.string.labels_title),
+            onDismiss = {
                 showAddDialog = false
                 newLabel = ""
             },
-            title = { Text(stringResource(R.string.labels_title)) },
-            text = {
-                OutlinedTextField(
-                    value = newLabel,
-                    onValueChange = { newLabel = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.label_new_hint)) },
-                    shape = RoundedCornerShape(20.dp),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newLabel.isNotBlank(),
-                    onClick = {
-                        if (onCreateLabel(newLabel) != null) {
-                            newLabel = ""
-                            showAddDialog = false
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.action_done))
+            confirmText = stringResource(R.string.action_done),
+            onConfirm = {
+                if (onCreateLabel(newLabel) != null) {
+                    newLabel = ""
+                    showAddDialog = false
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showAddDialog = false
-                        newLabel = ""
-                    },
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            confirmEnabled = newLabel.isNotBlank(),
+        ) {
+            OutlinedTextField(
+                value = newLabel,
+                onValueChange = { newLabel = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.label_new_hint)) },
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 
     if (showDatePicker) {
@@ -1084,30 +1088,24 @@ private fun NoteInfoSheet(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_note_title)) },
-            text = { Text(stringResource(R.string.delete_note_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDismiss()
-                        onDelete()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+        TokiDialog(
+            title = stringResource(R.string.delete_note_title),
+            onDismiss = { confirmDelete = false },
+            icon = Icons.Filled.Delete,
+            confirmText = stringResource(R.string.action_delete),
+            onConfirm = {
+                confirmDelete = false
+                onDismiss()
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            confirmDestructive = true,
+        ) {
+            Text(
+                text = stringResource(R.string.delete_note_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -1162,10 +1160,10 @@ private fun StaggeredEditorTool(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(TokiMotion.standard, delayMillis = delayMillis)) +
-            scaleIn(tween(TokiMotion.standard, delayMillis = delayMillis), initialScale = 0.7f),
-        exit = fadeOut(tween(TokiMotion.quick)) +
-            scaleOut(tween(TokiMotion.quick), targetScale = 0.8f),
+        enter = fadeIn(tween(TokiMotion.standardMs, delayMillis = delayMillis)) +
+            scaleIn(tween(TokiMotion.standardMs, delayMillis = delayMillis), initialScale = 0.7f),
+        exit = fadeOut(tween(TokiMotion.quickMs)) +
+            scaleOut(tween(TokiMotion.quickMs), targetScale = 0.8f),
     ) {
         EditorTool(
             icon = icon,
@@ -1189,6 +1187,7 @@ private fun EditorTool(
         androidx.compose.foundation.interaction.MutableInteractionSource()
     }
     val haptic = LocalHapticFeedback.current
+    TokiLongPressLabel(label) {
     Box(
         modifier = Modifier
             .size(46.dp)
@@ -1215,14 +1214,18 @@ private fun EditorTool(
             },
         )
     }
+    }
 }
 
+// 正文编辑区字重由用户格式设置（bodyWeight）决定，刻意保留
+// Normal/Medium 选项，不随全应用 Bold 主题层一刀切。
 fun TextWeight.toFontWeight(): FontWeight = when (this) {
     TextWeight.Normal -> FontWeight.Normal
     TextWeight.Medium -> FontWeight.Medium
     TextWeight.Bold -> FontWeight.Bold
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorTimePicker(
     hour: Int,
@@ -1230,15 +1233,25 @@ private fun EditorTimePicker(
     onApply: (Int, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.tokinote.app.ui.components.M3TimePickerDialog(
-        initialHour = hour,
-        initialMinute = minute,
-        title = "选择时间",
-        confirmText = "确定",
-        cancelText = "取消",
-        onDismiss = onDismiss,
-        onConfirm = onApply,
+    val state = rememberTimePickerState(
+        initialHour = hour.coerceIn(0, 23),
+        initialMinute = minute.coerceIn(0, 59),
+        is24Hour = true,
     )
+    TokiDialog(
+        // 标题暂用字面量（缺字符串资源，已报告协调者补）。
+        title = stringResource(R.string.editor_pick_time),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.timer_confirm),
+        onConfirm = { onApply(state.hour, state.minute) },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            TimePicker(state = state)
+        }
+    }
 }
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
@@ -1252,6 +1265,10 @@ private fun EditorDatePicker(
     )
     androidx.compose.material3.DatePickerDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        colors = androidx.compose.material3.DatePickerDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
         confirmButton = {
             androidx.compose.material3.TextButton(
                 onClick = {
@@ -1264,12 +1281,12 @@ private fun EditorDatePicker(
                     }
                 },
             ) {
-                androidx.compose.material3.Text("确定")
+                androidx.compose.material3.Text(stringResource(R.string.timer_confirm))
             }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text("取消")
+                androidx.compose.material3.Text(stringResource(R.string.action_cancel))
             }
         },
     ) {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TokiNote</string>
+    <string name="app_name">TokiNoteTest</string>
 
     <string name="nav_notes">笔记</string>
     <string name="nav_focus">专注</string>
@@ -323,4 +323,7 @@
     <string name="component_delete_body">删除后底栏的专注入口会消失，已记录的专注数据不会删除。</string>
     <string name="component_delete_failed">删除组件失败</string>
     <string name="component_local_only">组件安装在本机；删除后需要重新下载。</string>
+    <string name="about_test_build_sub">测试版 · 不参与正式版更新检查</string>
+    <string name="about_test_build_no_check">测试版不检查正式版更新</string>
+    <string name="editor_pick_time">选择时间</string>
 </resources>

@@ -32,18 +32,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +71,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
 import com.tokinote.app.ui.LocalMotionEnabled
-import com.tokinote.app.ui.components.GlassIconButton
+import com.tokinote.app.ui.TokiMotion
+import com.tokinote.app.ui.components.SegmentedColumn
+import com.tokinote.app.ui.components.SegmentedListItem
+import com.tokinote.app.ui.components.TokiDialog
 import com.tokinote.app.ui.formatElapsed
 import com.tokinote.app.ui.pressScale
 import kotlinx.coroutines.isActive
@@ -84,6 +87,8 @@ fun FocusScreen(
     onReset: () -> Unit,
     onSkip: () -> Unit,
     onOpenTimerSettings: () -> Unit,
+    // 专注统计入口（页内入口行）；外壳接线前默认空实现。
+    onOpenFocusStats: () -> Unit = {},
     onScheduleIndefinite: (Long) -> Unit,
     onEnd: () -> EndedSegment,
     onRecordEnded: (EndedSegment) -> Unit,
@@ -94,22 +99,22 @@ fun FocusScreen(
 
     val accent by animateColorAsState(
         targetValue = if (focusMode) colors.primary else colors.tertiary,
-        animationSpec = tween(520),
+        animationSpec = TokiMotion.colorTweenLarge(),
         label = "focusAccent",
     )
     val track by animateColorAsState(
-        targetValue = colors.surfaceContainerHighest.copy(alpha = 0.55f),
-        animationSpec = tween(520),
+        targetValue = colors.surfaceContainerHigh.copy(alpha = 0.85f),
+        animationSpec = TokiMotion.colorTweenLarge(),
         label = "focusTrack",
     )
     val onAccent by animateColorAsState(
         targetValue = if (focusMode) colors.onPrimary else colors.onTertiary,
-        animationSpec = tween(520),
+        animationSpec = TokiMotion.colorTweenLarge(),
         label = "focusOnAccent",
     )
     val secondaryContainer by animateColorAsState(
-        targetValue = colors.surfaceContainerHigh.copy(alpha = 0.72f),
-        animationSpec = tween(520),
+        targetValue = colors.surfaceContainer,
+        animationSpec = TokiMotion.colorTweenLarge(),
         label = "focusSecondary",
     )
 
@@ -139,26 +144,108 @@ fun FocusScreen(
         }
     }
 
-    BoxWithConstraints(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding),
     ) {
-        val configuration = LocalConfiguration.current
-        val wide = configuration.smallestScreenWidthDp >= 600 && maxWidth > maxHeight
-        if (wide) {
-            val ringSize = minOf(480.dp, maxHeight * 0.82f)
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
+        SegmentedColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp),
+        ) {
+            SegmentedListItem(
+                title = stringResource(R.string.focus_summary),
+                icon = Icons.Filled.BarChart,
+                index = 0,
+                count = 2,
+                onClick = onOpenFocusStats,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+            SegmentedListItem(
+                title = stringResource(R.string.focus_settings),
+                icon = Icons.Filled.Settings,
+                index = 1,
+                count = 2,
+                onClick = onOpenTimerSettings,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            val configuration = LocalConfiguration.current
+            val wide = configuration.smallestScreenWidthDp >= 600 && maxWidth > maxHeight
+            if (wide) {
+                val ringSize = minOf(480.dp, maxHeight * 0.82f)
+                Row(
                     modifier = Modifier
-                        .weight(6f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(6f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FocusTimer(
+                            state = state,
+                            accent = accent,
+                            track = track,
+                            timeScale = timeScale,
+                            timeAlpha = timeAlpha,
+                            animatingOut = animatingOut,
+                            onRequestIndefinite = requestIndefinite,
+                            maxSize = ringSize,
+                            timeSize = 96.sp,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(4f)
+                            .padding(start = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        FocusActions(
+                            state = state,
+                            accent = accent,
+                            onAccent = onAccent,
+                            secondaryContainer = secondaryContainer,
+                            onToggle = onToggle,
+                            onReset = onReset,
+                            onSkip = onSkip,
+                            onEnd = {
+                                val segment = onEnd()
+                                if (segment.minutes >= 1) endedSegment = segment
+                            },
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     FocusTimer(
                         state = state,
@@ -168,17 +255,10 @@ fun FocusScreen(
                         timeAlpha = timeAlpha,
                         animatingOut = animatingOut,
                         onRequestIndefinite = requestIndefinite,
-                        maxSize = ringSize,
-                        timeSize = 96.sp,
+                        maxSize = 390.dp,
+                        timeSize = 78.sp,
                     )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(4f)
-                        .padding(start = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
+                    Spacer(Modifier.height(26.dp))
                     FocusActions(
                         state = state,
                         accent = accent,
@@ -194,84 +274,34 @@ fun FocusScreen(
                     )
                 }
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                FocusTimer(
-                    state = state,
-                    accent = accent,
-                    track = track,
-                    timeScale = timeScale,
-                    timeAlpha = timeAlpha,
-                    animatingOut = animatingOut,
-                    onRequestIndefinite = requestIndefinite,
-                    maxSize = 390.dp,
-                    timeSize = 78.sp,
-                )
-                Spacer(Modifier.height(26.dp))
-                FocusActions(
-                    state = state,
-                    accent = accent,
-                    onAccent = onAccent,
-                    secondaryContainer = secondaryContainer,
-                    onToggle = onToggle,
-                    onReset = onReset,
-                    onSkip = onSkip,
-                    onEnd = {
-                        val segment = onEnd()
-                        if (segment.minutes >= 1) endedSegment = segment
-                    },
-                )
-            }
-        }
 
-        GlassIconButton(
-            icon = Icons.Filled.Settings,
-            contentDescription = stringResource(R.string.focus_settings),
-            onClick = onOpenTimerSettings,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 8.dp, end = 12.dp),
-        )
+        }
     }
 
     endedSegment?.let { segment ->
-        AlertDialog(
-            onDismissRequest = { endedSegment = null },
-            title = { Text(stringResource(R.string.focus_end_record_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (segment.mode == FocusMode.Focus) {
-                            R.string.focus_end_record_body_focus
-                        } else {
-                            R.string.focus_end_record_body_break
-                        },
-                        segment.minutes,
-                    ),
-                )
+        TokiDialog(
+            title = stringResource(R.string.focus_end_record_title),
+            onDismiss = { endedSegment = null },
+            confirmText = stringResource(R.string.focus_end_record),
+            onConfirm = {
+                onRecordEnded(segment)
+                endedSegment = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRecordEnded(segment)
-                        endedSegment = null
+            dismissText = stringResource(R.string.focus_end_discard),
+        ) {
+            Text(
+                text = stringResource(
+                    if (segment.mode == FocusMode.Focus) {
+                        R.string.focus_end_record_body_focus
+                    } else {
+                        R.string.focus_end_record_body_break
                     },
-                ) {
-                    Text(stringResource(R.string.focus_end_record))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { endedSegment = null }) {
-                    Text(stringResource(R.string.focus_end_discard))
-                }
-            },
-        )
+                    segment.minutes,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -336,7 +366,6 @@ private fun FocusTimer(
                 },
                 style = MaterialTheme.typography.labelLarge.copy(
                     letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Medium,
                 ),
                 color = accent,
             )
@@ -414,8 +443,8 @@ private fun FocusActions(
 
         AnimatedVisibility(
             visible = state.phase != FocusPhase.Idle,
-            enter = fadeIn(tween(200)) + expandVertically(tween(260)),
-            exit = fadeOut(tween(160)) + shrinkVertically(tween(220)),
+            enter = fadeIn(TokiMotion.fade()) + expandVertically(TokiMotion.standard()),
+            exit = fadeOut(TokiMotion.exitTween()) + shrinkVertically(TokiMotion.menuExit()),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(10.dp))
@@ -514,7 +543,6 @@ private fun PrimaryFocusButton(
         shape = RoundedCornerShape(42.dp),
         color = accent,
         contentColor = onAccent,
-        shadowElevation = 4.dp,
         interactionSource = interaction,
         modifier = modifier
             .height(84.dp)
@@ -556,7 +584,7 @@ private fun EndFocusButton(
             .height(56.dp)
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 RoundedCornerShape(22.dp),
             )
             .pressScale(interaction, pressedScale = 0.94f),
@@ -599,7 +627,7 @@ private fun SecondaryFocusButton(
             .size(width = 64.dp, height = 74.dp)
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 RoundedCornerShape(22.dp),
             )
             .pressScale(interaction, pressedScale = 0.88f),

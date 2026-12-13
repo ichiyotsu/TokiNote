@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,14 +50,21 @@ import com.tokinote.app.R
 import com.tokinote.app.data.Label
 import com.tokinote.app.data.Note
 import com.tokinote.app.ui.TokiMotion
+import com.tokinote.app.ui.components.TokiLongPressLabel
+import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalCardShape
-import com.tokinote.app.ui.theme.LocalChipShape
 import com.tokinote.app.ui.theme.labelInk
+import com.tokinote.app.ui.theme.labelTint
 import kotlinx.coroutines.launch
 
 /**
  * 长按卡片的放大预览：从卡片在屏幕上的实际位置与尺寸出发，
- * 用 Emphasized easing 膨胀到屏幕中央，背景同步压暗。
+ * 膨胀到屏幕中央，背景同步压暗。
+ *
+ * 设计重构第三阶段：进场 surfaceEnter 弹簧（400/0.15，
+ * 轻微过冲落位），退场 standardMs + emphasizedEasing；
+ * 遮罩 alpha 走全局 SCRIM_ALPHA 0.4；卡面 surfaceContainer
+ * （与列表卡同阶），标签 filled chip。
  */
 @Composable
 fun NotePreviewOverlay(
@@ -71,7 +77,6 @@ fun NotePreviewOverlay(
     onTrash: (String) -> Unit,
 ) {
     val cardShape = LocalCardShape.current
-    val chipShape = LocalChipShape.current
     val progress = remember(note.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var targetBounds by remember { mutableStateOf<Rect?>(null) }
@@ -83,7 +88,10 @@ fun NotePreviewOverlay(
         scope.launch {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(260, easing = TokiMotion.emphasizedEasing),
+                animationSpec = tween(
+                    TokiMotion.standardMs,
+                    easing = TokiMotion.emphasizedEasing,
+                ),
             )
             onDismiss()
         }
@@ -94,7 +102,7 @@ fun NotePreviewOverlay(
     LaunchedEffect(note.id) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(430, easing = TokiMotion.emphasizedEasing),
+            animationSpec = TokiMotion.surfaceEnter(),
         )
     }
 
@@ -104,7 +112,7 @@ fun NotePreviewOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.58f * reveal))
+            .background(Color.Black.copy(alpha = TokiMotion.SCRIM_ALPHA * reveal))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -155,8 +163,9 @@ fun NotePreviewOverlay(
             Surface(
                 modifier = modifier,
                 shape = cardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shadowElevation = 18.dp,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 16.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -169,7 +178,6 @@ fun NotePreviewOverlay(
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontSize = 28.sp,
                                 lineHeight = 32.sp,
-                                fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.5).sp,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -177,13 +185,31 @@ fun NotePreviewOverlay(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = ::close, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.action_close),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.size(20.dp),
-                            )
+                        val closeInteraction = remember { MutableInteractionSource() }
+                        TokiLongPressLabel(
+                            stringResource(R.string.action_close),
+                            below = true,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable(
+                                        interactionSource = closeInteraction,
+                                        indication = null,
+                                        onClick = ::close,
+                                    )
+                                    .pressScale(closeInteraction),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_close),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
 
@@ -195,21 +221,20 @@ fun NotePreviewOverlay(
                             append(note.updatedAt.timeLabel())
                         },
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     if (noteLabels.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             noteLabels.take(3).forEach { label ->
-                                val ink = labelInk(label.colorIndex)
                                 Text(
                                     text = label.name,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = ink,
+                                    color = labelInk(label.colorIndex),
                                     modifier = Modifier
-                                        .clip(chipShape)
-                                        .background(ink.copy(alpha = 0.08f))
+                                        .clip(CircleShape)
+                                        .background(labelTint(label.colorIndex))
                                         .padding(horizontal = 9.dp, vertical = 3.dp),
                                 )
                             }
@@ -220,7 +245,7 @@ fun NotePreviewOverlay(
                     Text(
                         text = note.body.ifBlank { stringResource(R.string.editor_hint) },
                         style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 8,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -231,9 +256,9 @@ fun NotePreviewOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FilledTonalButton(
+                        Button(
                             onClick = { onOpen(note.id) },
-                            shape = chipShape,
+                            shape = CircleShape,
                         ) {
                             Text(stringResource(R.string.preview_open))
                         }

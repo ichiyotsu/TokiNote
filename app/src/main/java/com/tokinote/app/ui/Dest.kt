@@ -23,11 +23,16 @@ enum class SettingsPage {
     About,
 }
 
-fun Dest.isTopLevel(): Boolean = this is Dest.Notes || this is Dest.Album || this is Dest.Focus || this is Dest.Settings
+/**
+ * 一级页面只有笔记 / 专注 / 相册。设置已改为两档 sheet
+ * （SettingsSheet），不再是页面导航；Settings / SettingsDetail
+ * 仅保留给旧存档 encode/decode 兼容，恢复时由外壳拦截改开 sheet。
+ */
+fun Dest.isTopLevel(): Boolean = this is Dest.Notes || this is Dest.Album || this is Dest.Focus
 
-/** 用于判断转场方向：0 是一级页面，数字越大越深。 */
+/** 用于判断转场方向：0 是一级页面，数字越大越深（设置旧目标按二级计）。 */
 fun Dest.depth(): Int = when (this) {
-    Dest.Notes, Dest.Album, Dest.Focus, Dest.Settings -> 0
+    Dest.Notes, Dest.Album, Dest.Focus -> 0
     else -> 1
 }
 

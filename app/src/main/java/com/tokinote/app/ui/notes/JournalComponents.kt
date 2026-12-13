@@ -4,7 +4,6 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +46,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +55,7 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalCardShape
 import com.tokinote.app.ui.theme.labelInk
+import com.tokinote.app.ui.theme.labelTint
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -88,6 +87,12 @@ fun rememberImage(path: String): ImageBitmap? {
     return image
 }
 
+/**
+ * 日历 / 统计列表用的横向卡片。色板校准同 NoteCard：普通卡
+ * surfaceContainer、置顶卡 surfaceContainerHigh、缩略图占位
+ * surfaceContainerHighest；标签 filled chip；按压卡片档
+ * 0.95。正文粗细仍按用户字重设置。
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun JournalCard(
@@ -115,12 +120,12 @@ fun JournalCard(
                     if (bounds != Rect.Zero) onLongPress(bounds)
                 },
             )
-            .pressScale(interaction),
+            .pressScale(interaction, pressedScale = 0.95f),
         shape = shape,
         color = if (note.pinned) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
         Row(
@@ -132,7 +137,7 @@ fun JournalCard(
                 modifier = Modifier
                     .size(92.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 if (image != null) {
@@ -162,7 +167,6 @@ fun JournalCard(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = 25.sp,
                             lineHeight = 29.sp,
-                            fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
@@ -239,25 +243,21 @@ fun JournalCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         noteLabels.take(3).forEach { label ->
-                            val ink = labelInk(label.colorIndex)
-                            Box(
+                            Text(
+                                text = label.name,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.2.sp,
+                                ),
+                                color = labelInk(label.colorIndex),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .border(1.dp, ink.copy(alpha = 0.72f), CircleShape)
-                                    .padding(horizontal = 9.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = label.name,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        letterSpacing = 0.2.sp,
-                                    ),
-                                    color = ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 76.dp),
-                                )
-                            }
+                                    .background(labelTint(label.colorIndex))
+                                    .padding(horizontal = 9.dp, vertical = 2.dp)
+                                    .widthIn(max = 84.dp),
+                            )
                         }
                         if (noteLabels.size > 3) {
                             Text(
@@ -282,7 +282,7 @@ fun JournalCard(
                         fontSize = 11.sp,
                         letterSpacing = 0.25.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

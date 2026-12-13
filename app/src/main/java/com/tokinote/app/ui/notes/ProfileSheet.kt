@@ -9,8 +9,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,7 +58,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
@@ -76,7 +73,10 @@ import java.util.Locale
 
 /**
  * Google 账户弹窗式个人资料：用户卡片（头像 / 名称 / 邮箱，可展开编辑）、
- * 两张功能卡、底部存储占用卡。
+ * 两张功能卡、底部存储占用卡。设置 sheet 的资料卡点按打开
+ * 本组件（自带 ModalBottomSheet 实色容器，见 SheetContainer）。
+ * 卡面 surfaceContainer、分隔线从文字左缘起，与分组列表同
+ * 一语言；展开 / 箭头走 Motion 新 token。
  */
 @Composable
 fun ProfileSheet(
@@ -89,7 +89,7 @@ fun ProfileSheet(
     var expanded by remember { mutableStateOf(false) }
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = TokiMotion.emphasized,
+        animationSpec = TokiMotion.smallControl(),
         label = "profileArrow",
     )
     val avatarImage = settings.avatarPath.takeIf { it.isNotBlank() }?.let { rememberImage(it) }
@@ -107,7 +107,7 @@ fun ProfileSheet(
     }
     val storageProgress by animateFloatAsState(
         targetValue = (storageSize / (512f * 1024f * 1024f)).coerceIn(0.01f, 1f),
-        animationSpec = tween(700, easing = TokiMotion.emphasizedEasing),
+        animationSpec = TokiMotion.fade(700),
         label = "storageProgress",
     )
 
@@ -130,15 +130,22 @@ fun ProfileSheet(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.profile_title),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = stringResource(R.string.action_close),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -161,7 +168,7 @@ fun ProfileSheet(
         Spacer(Modifier.height(14.dp))
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
@@ -192,8 +199,8 @@ fun ProfileSheet(
                     )
                 }
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.padding(start = 52.dp, end = 18.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 )
                 Box(
                     modifier = Modifier
@@ -216,8 +223,8 @@ fun ProfileSheet(
                     )
                 }
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.padding(start = 52.dp, end = 18.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 )
                 Column(
                     modifier = Modifier
@@ -292,7 +299,7 @@ private fun UserCard(
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -334,7 +341,7 @@ private fun UserCard(
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
-                            .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                            .border(2.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -349,7 +356,7 @@ private fun UserCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = settings.userName.ifBlank { stringResource(R.string.profile_anonymous) },
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
@@ -357,7 +364,7 @@ private fun UserCard(
                         Text(
                             text = settings.userEmail,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
                     }
@@ -367,7 +374,7 @@ private fun UserCard(
                     contentDescription = stringResource(
                         if (expanded) R.string.profile_collapse else R.string.profile_expand,
                     ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
                         .graphicsLayer { rotationZ = arrowRotation },
@@ -377,11 +384,11 @@ private fun UserCard(
             AnimatedVisibility(
                 visible = expanded,
                 enter = expandVertically(
-                    animationSpec = spring(dampingRatio = 0.55f, stiffness = 460f),
-                ) + fadeIn(tween(180)),
+                    animationSpec = TokiMotion.standard(),
+                ) + fadeIn(TokiMotion.fade()),
                 exit = shrinkVertically(
-                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-                ) + fadeOut(tween(120)),
+                    animationSpec = TokiMotion.menuExit(),
+                ) + fadeOut(TokiMotion.exitTween()),
             ) {
                 Column(modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp)) {
                     OutlinedTextField(
@@ -389,7 +396,7 @@ private fun UserCard(
                         onValueChange = { value -> onUpdate { it.copy(userName = value) } },
                         singleLine = true,
                         label = { Text(stringResource(R.string.profile_name)) },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -398,14 +405,14 @@ private fun UserCard(
                         onValueChange = { value -> onUpdate { it.copy(userEmail = value) } },
                         singleLine = true,
                         label = { Text(stringResource(R.string.profile_email)) },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.profile_live_hint),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,17 @@ private enum class StatsScope { Year, Month, Week }
 private val monthTitle = DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA)
 private val dayTitle = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
 
-/** 笔记统计：年 / 月 / 周三种粒度，整页可滚动，日历随粒度切换。 */
+/**
+ * 笔记统计：年 / 月 / 周三种粒度，整页可滚动，日历随粒度切换。
+ *
+ * 不自绘标题栏：本页既是二级页（Dest.Calendar，外壳不渲染
+ * 标题栏、签名里也没有返回回调），又嵌在笔记页统计 Tab 的
+ * 搜索栏之下，加 ExpressiveTopBar 会在嵌入态与页眉冲突。
+ * 页眉即粒度 PillGroup + 年月周导航行；月网格进
+ * surfaceContainer 分组容器，选中日主色、有记录日高一阶。
+ * contentPadding 顶部由调用方保证（二级页是安全区，嵌入态
+ * TimelineScreen 已清零并以 topInset 传页眉高度）。
+ */
 @Composable
 fun CalendarScreen(
     notes: List<Note>,
@@ -88,10 +100,12 @@ fun CalendarScreen(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 4.dp + topInset,
-            bottom = contentPadding.calculateBottomPadding() + 120.dp,
+            top = contentPadding.calculateTopPadding() + topInset + 8.dp,
+            // 一级页嵌入态外壳已让出底栏 88dp，二级页只有安全区，
+            // 两种情况都只再加内容间隔。
+            bottom = contentPadding.calculateBottomPadding() + 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "scope") {
             PillGroup(
@@ -112,8 +126,8 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { monthString = month.minusYears(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft) {
+                            monthString = month.minusYears(1).toString()
                         }
                         Text(
                             text = "${month.year}" + "\u5E74",
@@ -123,8 +137,8 @@ fun CalendarScreen(
                                 .weight(1f)
                                 .clickable { dayOnly = false },
                         )
-                        IconButton(onClick = { monthString = month.plusYears(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight) {
+                            monthString = month.plusYears(1).toString()
                         }
                     }
                 }
@@ -136,8 +150,8 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { monthString = month.minusMonths(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft) {
+                            monthString = month.minusMonths(1).toString()
                         }
                         Text(
                             text = month.format(monthTitle),
@@ -147,8 +161,8 @@ fun CalendarScreen(
                                 .weight(1f)
                                 .clickable { dayOnly = false },
                         )
-                        IconButton(onClick = { monthString = month.plusMonths(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight) {
+                            monthString = month.plusMonths(1).toString()
                         }
                     }
                 }
@@ -175,8 +189,8 @@ fun CalendarScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { selectedDayString = selectedDay.minusWeeks(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft) {
+                            selectedDayString = selectedDay.minusWeeks(1).toString()
                         }
                         Text(
                             text = "${start.format(dayTitle)} - ${start.plusDays(6).format(dayTitle)}",
@@ -186,8 +200,8 @@ fun CalendarScreen(
                                 .weight(1f)
                                 .clickable { dayOnly = false },
                         )
-                        IconButton(onClick = { selectedDayString = selectedDay.plusWeeks(1).toString() }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        NavArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight) {
+                            selectedDayString = selectedDay.plusWeeks(1).toString()
                         }
                     }
                 }
@@ -209,7 +223,7 @@ fun CalendarScreen(
                                         if (active) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                            MaterialTheme.colorScheme.surfaceContainer
                                         },
                                     )
                                     .clickable {
@@ -250,7 +264,7 @@ fun CalendarScreen(
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(R.string.no_entries),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -279,7 +293,13 @@ private fun MonthGrid(
     val offset = (firstDay.dayOfWeek.value - 1).coerceAtLeast(0)
     val days = month.lengthOfMonth()
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
                 Text(
@@ -335,7 +355,7 @@ private fun DayCell(
                 when {
                     selected -> MaterialTheme.colorScheme.primary
                     hasEntry -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    else -> MaterialTheme.colorScheme.surface
+                    else -> Color.Transparent
                 },
             )
             .clickable(onClick = onClick),
@@ -349,6 +369,26 @@ private fun DayCell(
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
+        )
+    }
+}
+
+/** 年 / 月 / 周导航箭头：40dp 容器圆钮，与分组列表同色阶。 */
+@Composable
+private fun NavArrowButton(icon: ImageVector, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

@@ -37,7 +37,8 @@ data class AppSettings(
     val customFonts: List<CustomFont> = emptyList(),
     /** SAF 授权的 Google Drive / OneDrive 同步文件夹。 */
     val syncFolderUri: String = "",
-    val dynamicColor: Boolean = true,
+    /** Test 包默认关动态取色，先展示固定色板；设置里仍可打开。 */
+    val dynamicColor: Boolean = false,
     val amoled: Boolean = false,
     val colorPreset: ColorPreset = ColorPreset.Matcha,
     val focusMinutes: Int = 25,

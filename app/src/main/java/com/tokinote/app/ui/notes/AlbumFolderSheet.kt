@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tokinote.app.R
 import com.tokinote.app.data.AlbumFolder
-import com.tokinote.app.ui.theme.LocalChipShape
+import com.tokinote.app.ui.components.TokiDialog
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -58,7 +57,8 @@ data class AlbumPhoto(
 
 private val folderDateFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm", Locale.CHINA)
 
-/** 新建 / 编辑相册文件夹：命名 + 多选照片 + 查看添加时间。 */
+/** 新建 / 编辑相册文件夹：命名 + 多选照片 + 查看添加时间。
+ * sheet 本体实色容器（见 SheetContainer），删除确认走 TokiDialog。 */
 @Composable
 fun AlbumFolderSheet(
     folder: AlbumFolder?,
@@ -92,7 +92,7 @@ fun AlbumFolderSheet(
                         .format(folderDateFormatter),
                 ),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
             )
         }
@@ -106,7 +106,7 @@ fun AlbumFolderSheet(
             isError = nameError,
             label = { Text(stringResource(R.string.folder_name)) },
             placeholder = { Text(stringResource(R.string.folder_name_hint)) },
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         if (nameError) {
@@ -144,8 +144,8 @@ fun AlbumFolderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 330.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(photos, key = { it.path }) { photo ->
                 val checked = photo.path in selected
@@ -230,7 +230,7 @@ fun AlbumFolderSheet(
                         nameError = true
                     }
                 },
-                shape = LocalChipShape.current,
+                shape = CircleShape,
             ) {
                 Text(
                     stringResource(
@@ -242,29 +242,18 @@ fun AlbumFolderSheet(
     }
 
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.folder_delete_title, folder?.name.orEmpty())) },
-            text = { Text(stringResource(R.string.folder_delete_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                        onDismiss()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+        TokiDialog(
+            title = stringResource(R.string.folder_delete_title, folder?.name.orEmpty()),
+            subtitle = stringResource(R.string.folder_delete_body),
+            icon = Icons.Filled.Delete,
+            confirmText = stringResource(R.string.action_delete),
+            confirmDestructive = true,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+                onDismiss()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

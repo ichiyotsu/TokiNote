@@ -15,13 +15,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,13 +35,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
 import com.tokinote.app.data.AppSettings
-import com.tokinote.app.ui.components.GlassIconButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.tokinote.app.ui.components.ExpressiveTopBar
+import com.tokinote.app.ui.components.SegmentedColumn
+import com.tokinote.app.ui.components.SegmentedListItem
+import com.tokinote.app.ui.components.TokiDialog
+import com.tokinote.app.ui.pressScale
+import com.tokinote.app.ui.settings.tokiSwitchColors
 import com.tokinote.app.ui.components.PillGroup
 import com.tokinote.app.ui.formatElapsed
 
@@ -79,22 +88,10 @@ fun TimerSettingsScreen(
             .fillMaxSize()
             .padding(contentPadding),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlassIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
-                onClick = onBack,
-            )
-            Text(
-                text = stringResource(R.string.settings_timer),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
+        ExpressiveTopBar(
+            title = stringResource(R.string.settings_timer),
+            onBack = onBack,
+        )
 
         Column(
             modifier = Modifier
@@ -109,7 +106,6 @@ fun TimerSettingsScreen(
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 76.sp,
                     lineHeight = 80.sp,
-                    fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum",
                 ),
                 color = MaterialTheme.colorScheme.primary,
@@ -142,54 +138,52 @@ fun TimerSettingsScreen(
             )
 
             Spacer(Modifier.height(28.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.timer_sessions),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.sessions_value, settings.sessionsBeforeLongBreak),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                StepButton(Icons.Filled.Remove, stringResource(R.string.timer_decrease)) {
-                    onUpdate { it.copy(sessionsBeforeLongBreak = (it.sessionsBeforeLongBreak - 1).coerceAtLeast(1)) }
-                }
-                Text(
-                    text = settings.sessionsBeforeLongBreak.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(64.dp),
+            SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                SegmentedListItem(
+                    title = stringResource(R.string.timer_sessions),
+                    subtitle = stringResource(
+                        R.string.sessions_value,
+                        settings.sessionsBeforeLongBreak,
+                    ),
+                    icon = Icons.Filled.Repeat,
+                    index = 0,
+                    count = 2,
+                    onClick = {},
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StepButton(Icons.Filled.Remove, stringResource(R.string.timer_decrease)) {
+                                onUpdate { it.copy(sessionsBeforeLongBreak = (it.sessionsBeforeLongBreak - 1).coerceAtLeast(1)) }
+                            }
+                            Text(
+                                text = settings.sessionsBeforeLongBreak.toString(),
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(48.dp),
+                            )
+                            StepButton(Icons.Filled.Add, stringResource(R.string.timer_increase)) {
+                                onUpdate { it.copy(sessionsBeforeLongBreak = (it.sessionsBeforeLongBreak + 1).coerceAtMost(12)) }
+                            }
+                        }
+                    },
                 )
-                StepButton(Icons.Filled.Add, stringResource(R.string.timer_increase)) {
-                    onUpdate { it.copy(sessionsBeforeLongBreak = (it.sessionsBeforeLongBreak + 1).coerceAtMost(12)) }
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.timer_auto_start),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.timer_auto_start_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = settings.autoStartNext,
-                    onCheckedChange = { value -> onUpdate { it.copy(autoStartNext = value) } },
+                SegmentedListItem(
+                    title = stringResource(R.string.timer_auto_start),
+                    subtitle = stringResource(R.string.timer_auto_start_desc),
+                    icon = Icons.Filled.PlayArrow,
+                    index = 1,
+                    count = 2,
+                    onClick = {
+                        onUpdate { it.copy(autoStartNext = !settings.autoStartNext) }
+                    },
+                    trailing = {
+                        Switch(
+                            checked = settings.autoStartNext,
+                            onCheckedChange = { value ->
+                                onUpdate { it.copy(autoStartNext = value) }
+                            },
+                            colors = tokiSwitchColors(),
+                        )
+                    },
                 )
             }
             Spacer(Modifier.height(28.dp))
@@ -214,11 +208,16 @@ private fun StepButton(
     description: String,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.size(44.dp),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        interactionSource = interaction,
+        modifier = Modifier
+            .size(44.dp)
+            .pressScale(interaction, pressedScale = 0.88f),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(imageVector = icon, contentDescription = description, modifier = Modifier.size(20.dp))
@@ -227,19 +226,29 @@ private fun StepButton(
 }
 
 
-@androidx.compose.runtime.Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun TimePickerHost(
     minutes: Int,
     onApply: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.tokinote.app.ui.components.M3TimePickerDialog(
-        initialHour = minutes / 60,
-        initialMinute = minutes % 60,
-        title = stringResource(R.string.timer_pick_duration),
-        confirmText = stringResource(R.string.timer_confirm),
-        cancelText = stringResource(R.string.action_cancel),
-        onDismiss = onDismiss,
-        onConfirm = { hour, minute -> onApply((hour * 60 + minute).coerceAtLeast(1)) },
+    val state = rememberTimePickerState(
+        initialHour = (minutes / 60).coerceIn(0, 23),
+        initialMinute = (minutes % 60).coerceIn(0, 59),
+        is24Hour = true,
     )
+    TokiDialog(
+        title = stringResource(R.string.timer_pick_duration),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.timer_confirm),
+        onConfirm = { onApply((state.hour * 60 + state.minute).coerceAtLeast(1)) },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            TimePicker(state = state)
+        }
+    }
 }

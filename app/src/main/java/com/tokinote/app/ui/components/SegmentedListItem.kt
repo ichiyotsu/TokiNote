@@ -28,8 +28,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * 分段列表的外形：首项大圆角在上，末项大圆角在下，中间只有小圆角，
- * 与 Tomato 设置页的 SegmentedListItem 视觉一致。
+ * 分段列表的外形：首项大圆角在上，末项大圆角在下，中间只有小圆角。
+ * 设计重构第一阶段对齐 Gboard 分组列表 + TokiUI for Music 固定
+ * 色板：组容器底色 surfaceContainer（深 #1C1C1E / 浅 #F2F2F4），
+ * 组内细分隔线 outlineVariant 45%、从文字左缘起（图标位之后），
+ * 行 = 图标 + 标题 + 至多两行描述 + 尾随件，组与组之间留白由
+ * 调用方的间距 / SettingsSectionTitle 负责。签名不变。
  */
 fun segmentedShape(index: Int, count: Int): Shape = when {
     count <= 1 -> RoundedCornerShape(30.dp)
@@ -62,8 +66,8 @@ fun SegmentedListItem(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val shape = segmentedShape(index, count)
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Row(
         modifier = modifier
@@ -72,10 +76,13 @@ fun SegmentedListItem(
             .background(container)
             .drawBehind {
                 if (index < count - 1) {
+                    // 分隔线从文字左缘起：有图标时让过图标位
+                    // （18dp 内边距 + 40dp 图标位 + 16dp 间距）。
+                    val startX = if (icon != null) 74.dp.toPx() else 18.dp.toPx()
                     val y = size.height - 1.dp.toPx()
                     drawLine(
                         color = dividerColor,
-                        start = Offset(0f, y),
+                        start = Offset(startX, y),
                         end = Offset(size.width, y),
                         strokeWidth = 1.dp.toPx(),
                     )
@@ -93,8 +100,8 @@ fun SegmentedListItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(21.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Spacer(Modifier.width(16.dp))
@@ -131,7 +138,7 @@ fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
     )
 }

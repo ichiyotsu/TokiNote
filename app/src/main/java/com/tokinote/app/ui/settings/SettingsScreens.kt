@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteForever
@@ -54,9 +53,12 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -67,6 +69,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -102,16 +106,33 @@ import com.tokinote.app.data.ThemeMode
 import com.tokinote.app.data.UpdateChecker
 import com.tokinote.app.ui.SettingsPage
 import com.tokinote.app.ui.components.ExpressiveTopBar
-import com.tokinote.app.ui.components.GlassIconButton
 import com.tokinote.app.ui.components.PillGroup
 import com.tokinote.app.ui.components.SegmentedColumn
 import com.tokinote.app.ui.components.SegmentedListItem
+import com.tokinote.app.ui.components.SettingsSectionTitle
+import com.tokinote.app.ui.components.TokiDialog
 import com.tokinote.app.ui.components.segmentedShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/**
+ * 全应用开关配色：开态 track = primary、thumb = onPrimary；
+ * 关态 track = surfaceContainerHighest、thumb = onSurfaceVariant，
+ * 边框 outline。设置黑底 sheet（恒深色系）与普通页面共用，
+ * 开态 thumb 与 track 明确可区分。
+ */
+@Composable
+internal fun tokiSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedBorderColor = MaterialTheme.colorScheme.primary,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+)
 
 @Composable
 fun SettingsScreen(
@@ -254,6 +275,10 @@ private fun SettingsEntry(
     )
 }
 
+/**
+ * 旧宽屏设置侧栏。设置改两档 sheet 后已无调用方，内容保留
+ * 不删（协调者确认后再清理），底色已对齐新分组卡色。
+ */
 @Composable
 fun SettingsSidebar(
     selected: SettingsPage,
@@ -287,7 +312,7 @@ fun SettingsSidebar(
                 color = if (active) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                    MaterialTheme.colorScheme.surfaceContainer
                 },
                 contentColor = if (active) {
                     MaterialTheme.colorScheme.primary
@@ -329,8 +354,8 @@ private fun FontPicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                .clip(RoundedCornerShape(30.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clickable { expanded = true }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -356,7 +381,7 @@ private fun FontPicker(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(28.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             presets.forEach { font ->
@@ -539,12 +564,7 @@ fun AppearanceSettings(
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.setting_font),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            SettingsSectionTitle(stringResource(R.string.setting_font))
             FontPicker(
                 selected = settings.font,
                 selectedPath = settings.customFontPath,
@@ -575,12 +595,7 @@ fun AppearanceSettings(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.theme_mode),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            SettingsSectionTitle(stringResource(R.string.theme_mode))
             PillGroup(
                 options = listOf(
                     ThemeMode.System to stringResource(R.string.theme_system),
@@ -591,12 +606,7 @@ fun AppearanceSettings(
                 onSelect = { mode -> onUpdate { it.copy(themeMode = mode) } },
             )
             Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.color_preset),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            SettingsSectionTitle(stringResource(R.string.color_preset))
             PillGroup(
                 options = listOf(
                     ColorPreset.Matcha to stringResource(R.string.color_default),
@@ -612,75 +622,83 @@ fun AppearanceSettings(
                 },
             )
             Spacer(Modifier.height(20.dp))
-            SettingSwitch(
-                title = stringResource(R.string.setting_amoled),
-                description = stringResource(R.string.setting_amoled_desc),
-                checked = settings.amoled,
-                onCheckedChange = { value -> onUpdate { it.copy(amoled = value) } },
-            )
-            Spacer(Modifier.height(10.dp))
-            SettingSwitch(
-                title = stringResource(R.string.setting_dynamic),
-                description = stringResource(R.string.setting_dynamic_desc),
-                checked = settings.dynamicColor,
-                onCheckedChange = { value -> onUpdate { it.copy(dynamicColor = value) } },
-            )
-            Spacer(Modifier.height(10.dp))
-            SettingSwitch(
-                title = stringResource(R.string.setting_show_time),
-                description = stringResource(R.string.setting_show_time_desc),
-                checked = settings.showTime,
-                onCheckedChange = { value -> onUpdate { it.copy(showTime = value) } },
-            )
-            Spacer(Modifier.height(10.dp))
-            SettingSwitch(
-                title = stringResource(R.string.setting_motion),
-                description = stringResource(R.string.setting_motion_desc),
-                checked = settings.reduceMotion,
-                onCheckedChange = { value -> onUpdate { it.copy(reduceMotion = value) } },
-            )
+            SegmentedColumn {
+                SettingSwitch(
+                    title = stringResource(R.string.setting_amoled),
+                    description = stringResource(R.string.setting_amoled_desc),
+                    icon = Icons.Filled.DarkMode,
+                    index = 0,
+                    count = 4,
+                    checked = settings.amoled,
+                    onCheckedChange = { value -> onUpdate { it.copy(amoled = value) } },
+                )
+                SettingSwitch(
+                    title = stringResource(R.string.setting_dynamic),
+                    description = stringResource(R.string.setting_dynamic_desc),
+                    icon = Icons.Filled.AutoAwesome,
+                    index = 1,
+                    count = 4,
+                    checked = settings.dynamicColor,
+                    onCheckedChange = { value -> onUpdate { it.copy(dynamicColor = value) } },
+                )
+                SettingSwitch(
+                    title = stringResource(R.string.setting_show_time),
+                    description = stringResource(R.string.setting_show_time_desc),
+                    icon = Icons.Filled.Schedule,
+                    index = 2,
+                    count = 4,
+                    checked = settings.showTime,
+                    onCheckedChange = { value -> onUpdate { it.copy(showTime = value) } },
+                )
+                SettingSwitch(
+                    title = stringResource(R.string.setting_motion),
+                    description = stringResource(R.string.setting_motion_desc),
+                    icon = Icons.Filled.Animation,
+                    index = 3,
+                    count = 4,
+                    checked = settings.reduceMotion,
+                    onCheckedChange = { value -> onUpdate { it.copy(reduceMotion = value) } },
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
 
     pendingDelete?.let { font ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.font_delete_title)) },
-            text = { Text(stringResource(R.string.font_delete_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        File(font.path).delete()
-                        onUpdate { current ->
-                            current.copy(
-                                customFonts = current.customFonts.filterNot { it.path == font.path },
-                                font = if (current.font == AppFont.Custom &&
-                                    current.customFontPath == font.path
-                                ) {
-                                    AppFont.Auto
-                                } else {
-                                    current.font
-                                },
-                                customFontPath = if (current.customFontPath == font.path) {
-                                    ""
-                                } else {
-                                    current.customFontPath
-                                },
-                            )
-                        }
-                        pendingDelete = null
-                    },
-                ) {
-                    Text(stringResource(R.string.action_delete))
+        TokiDialog(
+            title = stringResource(R.string.font_delete_title),
+            onDismiss = { pendingDelete = null },
+            icon = Icons.Filled.Delete,
+            confirmText = stringResource(R.string.action_delete),
+            onConfirm = {
+                File(font.path).delete()
+                onUpdate { current ->
+                    current.copy(
+                        customFonts = current.customFonts.filterNot { it.path == font.path },
+                        font = if (current.font == AppFont.Custom &&
+                            current.customFontPath == font.path
+                        ) {
+                            AppFont.Auto
+                        } else {
+                            current.font
+                        },
+                        customFontPath = if (current.customFontPath == font.path) {
+                            ""
+                        } else {
+                            current.customFontPath
+                        },
+                    )
                 }
+                pendingDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            confirmDestructive = true,
+        ) {
+            Text(
+                text = stringResource(R.string.font_delete_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -834,12 +852,7 @@ fun DataSettings(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.cloud_sync),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            SettingsSectionTitle(stringResource(R.string.cloud_sync))
             SegmentedColumn {
                 SegmentedListItem(
                     title = stringResource(R.string.cloud_folder),
@@ -974,27 +987,23 @@ fun DataSettings(
     }
 
     if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            icon = { Icon(Icons.Filled.DeleteForever, contentDescription = null) },
-            title = { Text(stringResource(R.string.data_clear_title)) },
-            text = { Text(stringResource(R.string.data_clear_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDialog = false
-                        onClearAll()
-                    },
-                ) {
-                    Text(stringResource(R.string.data_clear), color = MaterialTheme.colorScheme.error)
-                }
+        TokiDialog(
+            title = stringResource(R.string.data_clear_title),
+            onDismiss = { showClearDialog = false },
+            icon = Icons.Filled.DeleteForever,
+            confirmText = stringResource(R.string.data_clear),
+            onConfirm = {
+                showClearDialog = false
+                onClearAll()
             },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+            confirmDestructive = true,
+        ) {
+            Text(
+                text = stringResource(R.string.data_clear_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -1024,7 +1033,7 @@ private fun UpdateCheckRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .heightIn(min = 74.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1105,7 +1114,7 @@ private fun UpdateChannelDropdown(
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.82f))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable { expanded = true }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1132,8 +1141,8 @@ private fun UpdateChannelDropdown(
                 scaleY = menuScale
                 transformOrigin = TransformOrigin(1f, 0f)
             },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 4.dp,
             shadowElevation = 10.dp,
         ) {
@@ -1194,6 +1203,10 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val version = remember(context) { appVersionName(context) }
+    // Test 构建 versionName 为纯 6 位数字（Test YYMMNN），与
+    // UpdateAnnouncement 的守卫同一判定：测试版不参与正式版
+    // 更新检查，避免把正式版误报为可更新。
+    val isTestBuild = version.length == 6 && version.all { it.isDigit() }
     val scope = rememberCoroutineScope()
 
     var checking by remember { mutableStateOf(false) }
@@ -1205,6 +1218,7 @@ fun AboutScreen(
     var showUpdateHelp by remember { mutableStateOf(false) }
 
     fun checkForUpdate() {
+        if (isTestBuild) return
         if (checking || downloading) return
         checking = true
         statusRes = null
@@ -1284,14 +1298,15 @@ fun AboutScreen(
             SegmentedColumn {
                 SegmentedListItem(
                     title = "TokiNote $version",
-                    subtitle = null,
+                    subtitle = if (isTestBuild) stringResource(R.string.about_test_build_sub) else null,
                     icon = Icons.Filled.Info,
                     index = 0,
                     count = 3,
                     onClick = {},
                 )
                 UpdateCheckRow(
-                    status = statusRes?.let { stringResource(it) },
+                    status = statusRes?.let { stringResource(it) }
+                        ?: if (isTestBuild) stringResource(R.string.about_test_build_no_check) else null,
                     checking = checking,
                     settings = settings,
                     onUpdate = onUpdate,
@@ -1375,8 +1390,8 @@ private fun UpdateStatusCard(
     onDownload: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(30.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -1479,23 +1494,27 @@ private fun openGitHub(context: Context) {
 private fun SettingSwitch(
     title: String,
     description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    index: Int,
+    count: Int,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SegmentedListItem(
+        title = title,
+        subtitle = description,
+        icon = icon,
+        index = index,
+        count = count,
+        onClick = { onCheckedChange(!checked) },
+        trailing = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = tokiSwitchColors(),
             )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+        },
+    )
 }
 
 private fun appVersionName(context: Context): String = runCatching {
