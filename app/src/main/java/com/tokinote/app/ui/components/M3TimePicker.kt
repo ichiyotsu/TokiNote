@@ -2,10 +2,7 @@ package com.tokinote.app.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -29,28 +26,18 @@ fun M3TimePickerDialog(
         initialMinute = initialMinute.coerceIn(0, 59),
         is24Hour = true,
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                TimePicker(
-                    state = state,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(state.hour, state.minute) }) {
-                Text(confirmText)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(cancelText)
-            }
-        },
-    )
+    TokiDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmText = confirmText,
+        dismissText = cancelText,
+        onConfirm = { onConfirm(state.hour, state.minute) },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            TimePicker(state = state)
+        }
+    }
 }

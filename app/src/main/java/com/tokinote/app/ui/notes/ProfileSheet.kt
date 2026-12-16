@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -331,8 +332,13 @@ private fun UserCard(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )
+                        } else if (settings.avatarEmoji.isNotBlank() && settings.avatarEmoji != "🌿") {
+                            Text(text = settings.avatarEmoji, fontSize = 26.sp)
                         } else {
-                            Text(text = settings.avatarEmoji.ifBlank { "🌿" }, fontSize = 26.sp)
+                            Icon(
+                                Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(30.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
                     }
                     Box(

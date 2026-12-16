@@ -4,6 +4,12 @@
 
     <string name="nav_notes">笔记</string>
     <string name="nav_focus">专注</string>
+    <string name="nav_groups">分组</string>
+    <string name="search_settings">搜索设置</string>
+    <string name="groups_empty">还没有分组，可以把相关笔记收在一起。</string>
+    <string name="group_notes_count">%1$d 条笔记</string>
+    <string name="settings_font">界面字体</string>
+    <string name="update_channel_picker">更新通道</string>
     <string name="nav_settings">设置</string>
     <string name="note_untitled">无标题</string>
     <string name="body_size">正文字号</string>

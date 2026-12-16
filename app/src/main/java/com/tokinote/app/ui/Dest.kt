@@ -4,6 +4,8 @@ package com.tokinote.app.ui
 sealed interface Dest {
     data object Notes : Dest
     data object Album : Dest
+    data object Groups : Dest
+    data class GroupNotes(val groupId: String) : Dest
     data object Focus : Dest
     data object Settings : Dest
     data class Editor(val noteId: String) : Dest
@@ -23,23 +25,20 @@ enum class SettingsPage {
     About,
 }
 
-/**
- * 一级页面只有笔记 / 专注 / 相册。设置已改为两档 sheet
- * （SettingsSheet），不再是页面导航；Settings / SettingsDetail
- * 仅保留给旧存档 encode/decode 兼容，恢复时由外壳拦截改开 sheet。
- */
-fun Dest.isTopLevel(): Boolean = this is Dest.Notes || this is Dest.Album || this is Dest.Focus
-
-/** 用于判断转场方向：0 是一级页面，数字越大越深（设置旧目标按二级计）。 */
-fun Dest.depth(): Int = when (this) {
-    Dest.Notes, Dest.Album, Dest.Focus -> 0
-    else -> 1
+/** 一级栏目都保留底栏；旧相册目标仍可从已保存的导航恢复。 */
+fun Dest.isTopLevel(): Boolean = when (this) {
+    Dest.Notes, Dest.Album, Dest.Focus, Dest.Groups, Dest.Calendar, Dest.Settings -> true
+    else -> false
 }
+
+fun Dest.depth(): Int = if (isTopLevel()) 0 else 1
 
 /** 用于把返回栈保存到 SavedState，进程被回收后也能恢复。 */
 fun Dest.encode(): String = when (this) {
     Dest.Notes -> "notes"
     Dest.Album -> "album"
+    Dest.Groups -> "groups"
+    is Dest.GroupNotes -> "group:$groupId"
     Dest.Focus -> "focus"
     Dest.Settings -> "settings"
     is Dest.Editor -> "editor:$noteId"
@@ -55,6 +54,8 @@ fun Dest.encode(): String = when (this) {
 fun decodeDest(value: String): Dest? = when {
     value == "notes" -> Dest.Notes
     value == "album" -> Dest.Album
+    value == "groups" -> Dest.Groups
+    value.startsWith("group:") -> value.removePrefix("group:").takeIf { it.isNotEmpty() }?.let(Dest::GroupNotes)
     value == "focus" -> Dest.Focus
     value == "settings" -> Dest.Settings
     value == "calendar" -> Dest.Calendar

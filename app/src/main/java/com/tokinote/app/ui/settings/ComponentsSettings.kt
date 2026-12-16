@@ -274,47 +274,6 @@ fun ComponentsSettings(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(30.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = stringResource(R.string.component_album_name),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.component_album_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.component_album_enabled),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.component_album_enabled_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = settings.albumComponentEnabled,
-                            onCheckedChange = { enabled ->
-                                onUpdate { it.copy(albumComponentEnabled = enabled) }
-                                onComponentChanged()
-                            },
-                            colors = tokiSwitchColors(),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.component_local_only),
                 style = MaterialTheme.typography.labelSmall,

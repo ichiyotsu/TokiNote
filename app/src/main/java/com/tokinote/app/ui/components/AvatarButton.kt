@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -31,15 +34,6 @@ import com.tokinote.app.ui.theme.TokiScrollChipBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * 56dp 圆形头像按钮：一级页标题栏右侧的设置入口（点按开设置
- * sheet）。有 avatarPath 显示图片（解码方式照抄 TopSearchBar /
- * ProfileSheet 的 rememberImage：IO 线程、inSampleSize=2），
- * 否则显示 emoji。玻璃底走标题 chip 同款 TokiScrollChipBackdrop
- * （chrome 玻璃 + 1dp 描边，matchParentSize 兄弟层，内容行撑
- * 尺寸），须位于内容 hazeSource 根的兄弟浮层。长按标签「设置」
- * 在下方，pressScale 按压反馈。
- */
 @Composable
 fun AvatarButton(
     avatarEmoji: String,
@@ -50,7 +44,7 @@ fun AvatarButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val image = avatarPath.takeIf { it.isNotBlank() }?.let { rememberAvatarImage(it) }
-    TokiLongPressLabel(stringResource(R.string.nav_settings), modifier, below = true) {
+    TokiLongPressLabel(stringResource(R.string.profile_title), modifier, below = true) {
         Box(
             Modifier
                 .size(size)
@@ -69,15 +63,22 @@ fun AvatarButton(
             if (image != null) {
                 Image(
                     bitmap = image,
-                    contentDescription = stringResource(R.string.nav_settings),
+                    contentDescription = stringResource(R.string.profile_title),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-            } else {
+            } else if (avatarEmoji.isNotBlank() && avatarEmoji != "🌿") {
                 Text(
-                    text = avatarEmoji.ifBlank { "🌿" },
+                    text = avatarEmoji,
                     fontSize = 26.sp,
                     color = MaterialTheme.colorScheme.onSurface,
+                )
+            } else {
+                Icon(
+                    Icons.Filled.Person,
+                    contentDescription = stringResource(R.string.profile_title),
+                    modifier = Modifier.size(size * 0.46f),
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

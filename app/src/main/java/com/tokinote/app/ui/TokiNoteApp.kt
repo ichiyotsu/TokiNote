@@ -1,5 +1,18 @@
 package com.tokinote.app.ui
 
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.layout.Row
+import com.tokinote.app.ui.notes.NotebookGroupsScreen
+import com.tokinote.app.ui.notes.ProfileSheet
+import com.tokinote.app.ui.components.GlassIconButton
+import com.tokinote.app.ui.settings.SettingsScreen
+import com.tokinote.app.ui.settings.AppearanceSettings
+import com.tokinote.app.ui.settings.ComponentsSettings
+import com.tokinote.app.ui.settings.DataSettings
+import com.tokinote.app.ui.settings.AboutScreen
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -33,11 +46,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
@@ -55,7 +65,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -81,13 +90,11 @@ import com.tokinote.app.ui.focus.FocusScreen
 import com.tokinote.app.ui.focus.FocusSummaryScreen
 import com.tokinote.app.ui.focus.FocusViewModel
 import com.tokinote.app.ui.focus.TimerSettingsScreen
-import com.tokinote.app.ui.notes.AlbumScreen
 import com.tokinote.app.ui.notes.CalendarScreen
 import com.tokinote.app.ui.notes.JournalEditorScreen
 import com.tokinote.app.ui.notes.MediaViewerScreen
 import com.tokinote.app.ui.notes.TimelineScreen
 import com.tokinote.app.ui.settings.ArchiveListScreen
-import com.tokinote.app.ui.settings.SettingsSheet
 import com.tokinote.app.ui.settings.UpdateAnnouncementHost
 import com.tokinote.app.ui.theme.LocalBackdropBlur
 import com.tokinote.app.ui.theme.LocalHazeState
@@ -96,17 +103,6 @@ import com.tokinote.app.ui.theme.tokiPageBackground
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
-/**
- * 应用外壳（设计重构第二阶段，TokiUI for Music 结构）：
- * 根 Box（纯页底色）→ 内容层 AnimatedContent 挂唯一
- * hazeSource → 兄弟浮层（顶部标题栏、底部胶囊 + 新建钮、
- * 设置 sheet、抽屉 scrim）。玻璃件全部在 hazeSource 子树
- * 之外（hazeBlur 在 source 子树内会被抑制成平 veil）。
- *
- * 一级页只有笔记 / 专注 / 相册；设置改为两档 sheet，头像
- * 入口在标题栏右侧（笔记页由其 TopSearchBar 头像经
- * onOpenSettings 回调）。底栏独立圆钮恒为新建笔记。
- */
 @Composable
 fun TokiNoteApp(viewModel: AppViewModel) {
     val context = LocalContext.current
@@ -121,8 +117,6 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         FocusComponent.installed(context)
     }
     val focusAvailable = settings.focusComponentEnabled && focusInstalled
-    // 相册组件是内置功能，不需要下载；开关一开，相册就从侧边栏移到底栏。
-    val albumAvailable = settings.albumComponentEnabled
 
     val focusViewModel: FocusViewModel = viewModel()
     val focusState by focusViewModel.state.collectAsStateWithLifecycle()
@@ -163,14 +157,11 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         ),
     ) { mutableStateListOf<Dest>(Dest.Notes) }
     val current = backStack.lastOrNull() ?: Dest.Notes
-    // selectedTab 映射：Timer / FocusSummary 归专注；归档 / 回收站
-    // 原归设置，设置改 sheet 后归笔记；编辑 / 日历 / 媒体归笔记；
-    // 旧设置目标（恢复拦截前短暂存在）归笔记。
     val selectedTab: Dest = when (current) {
         Dest.Timer, Dest.FocusSummary -> Dest.Focus
-        Dest.Archive, Dest.Trash -> Dest.Notes
-        is Dest.Editor, Dest.Calendar, is Dest.MediaViewer -> Dest.Notes
-        Dest.Settings, is Dest.SettingsDetail -> Dest.Notes
+        Dest.Archive, Dest.Trash, is Dest.SettingsDetail -> Dest.Settings
+        Dest.Album, is Dest.Editor, is Dest.MediaViewer -> Dest.Notes
+        is Dest.GroupNotes -> Dest.Groups
         else -> current
     }
     LaunchedEffect(focusAvailable) {
@@ -182,49 +173,20 @@ fun TokiNoteApp(viewModel: AppViewModel) {
             backStack.add(Dest.Notes)
         }
     }
-    LaunchedEffect(albumAvailable) {
-        if (!albumAvailable && backStack.any { it == Dest.Album }) {
-            backStack.clear()
-            backStack.add(Dest.Notes)
-        }
-    }
-
-    // 设置 sheet 状态；initialPage 供旧存档恢复直达详情页。
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    var settingsInitialPage by rememberSaveable { mutableStateOf<String?>(null) }
-    // 旧存档恢复拦截：返回栈含 Settings / SettingsDetail 时截断到
-    // 设置目标之前（空则笔记），并打开 sheet 到对应页（Settings
-    // 开首页，SettingsDetail 直达该详情页）。
-    LaunchedEffect(Unit) {
-        val settingsIndex = backStack.indexOfFirst {
-            it == Dest.Settings || it is Dest.SettingsDetail
-        }
-        if (settingsIndex >= 0) {
-            val restored = backStack[settingsIndex]
-            settingsInitialPage = (restored as? Dest.SettingsDetail)?.page?.name
-            while (backStack.size > settingsIndex) {
-                backStack.removeAt(backStack.lastIndex)
-            }
-            if (backStack.isEmpty()) backStack.add(Dest.Notes)
-            settingsOpen = true
-        }
-    }
-
+    var profileOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsSearch by rememberSaveable { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
-    var drawerOpen by remember { mutableStateOf(false) }
-    val showNavBar = current.isTopLevel() && !previewOpen && !drawerOpen
+    androidx.activity.compose.BackHandler(current == Dest.Settings && settingsSearch) { settingsSearch = false }
+    val showNavBar = current.isTopLevel() && !previewOpen && !profileOpen
     val motion = LocalMotionEnabled.current
 
-    // 底栏条目按开关组装，顺序 笔记 / 专注 / 相册。
-    val navEntries = remember(focusAvailable, albumAvailable) {
+    val navEntries = remember(focusAvailable) {
         buildList {
             add(NavBarEntry(Dest.Notes, Icons.Rounded.StickyNote2, R.string.nav_notes))
-            if (focusAvailable) {
-                add(NavBarEntry(Dest.Focus, Icons.Rounded.Timer, R.string.nav_focus))
-            }
-            if (albumAvailable) {
-                add(NavBarEntry(Dest.Album, Icons.Rounded.Photo, R.string.nav_album))
-            }
+            if (focusAvailable) add(NavBarEntry(Dest.Focus, Icons.Rounded.Timer, R.string.nav_focus))
+            add(NavBarEntry(Dest.Groups, Icons.Rounded.Folder, R.string.nav_groups))
+            add(NavBarEntry(Dest.Calendar, Icons.Rounded.BarChart, R.string.tab_stats))
+            add(NavBarEntry(Dest.Settings, Icons.Rounded.Settings, R.string.nav_settings))
         }
     }
 
@@ -242,7 +204,7 @@ fun TokiNoteApp(viewModel: AppViewModel) {
     // sheet 打开时由 TwoDetentSheet 内部预测返回处理关闭。
     val predictiveBackState = rememberPredictiveBackState()
     PredictiveBackPreview(
-        enabled = backStack.size > 1 && !settingsOpen,
+        enabled = backStack.size > 1 && !profileOpen,
         state = predictiveBackState,
         onBack = { goBack() },
     )
@@ -256,7 +218,10 @@ fun TokiNoteApp(viewModel: AppViewModel) {
     fun pagePadding(dest: Dest): PaddingValues = PaddingValues(
         start = safePadding.calculateStartPadding(layoutDirection),
         top = safePadding.calculateTopPadding() +
-            if (dest == Dest.Album || dest == Dest.Focus) 64.dp else 0.dp,
+            when (dest) {
+                Dest.Focus, Dest.Groups, Dest.Calendar, Dest.Settings, is Dest.SettingsDetail -> 64.dp
+                else -> 0.dp
+            },
         end = safePadding.calculateEndPadding(layoutDirection),
         bottom = safePadding.calculateBottomPadding() +
             if (dest.isTopLevel()) 88.dp else 0.dp,
@@ -312,43 +277,35 @@ fun TokiNoteApp(viewModel: AppViewModel) {
             ) { dest ->
                 val padding = pagePadding(dest)
                 when (dest) {
-                    Dest.Notes -> TimelineScreen(
+                    Dest.Notes, Dest.Album, is Dest.GroupNotes -> TimelineScreen(
                         notes = notes,
                         groups = groups,
                         folders = folders,
                         labels = labels,
                         settings = settings,
-                        showAlbumInDrawer = !albumAvailable,
+                        initiallyShowingAlbum = dest == Dest.Album,
+                        groupId = (dest as? Dest.GroupNotes)?.groupId,
+                        onBack = if (dest is Dest.GroupNotes) ({ goBack() }) else null,
                         contentPadding = padding,
                         onOpenNote = ::openNote,
-                        onOpenMedia = { noteId, index ->
-                            backStack.add(Dest.MediaViewer(noteId, index))
-                        },
-                        onOpenFocusStats = { backStack.add(Dest.FocusSummary) },
-                        onOpenSettings = {
-                            settingsInitialPage = null
-                            settingsOpen = true
-                        },
+                        onOpenMedia = { noteId, index -> backStack.add(Dest.MediaViewer(noteId, index)) },
+                        onOpenProfile = { profileOpen = true },
                         onArchiveNote = viewModel::archive,
                         onTrashNote = viewModel::trash,
-                        onTodoToggle = viewModel::toggleDone,
-                        onCreateGroup = viewModel::createGroup,
-                        onUpdateGroup = viewModel::updateGroup,
-                        onDeleteGroup = viewModel::deleteGroup,
                         onCreateFolder = viewModel::createFolder,
                         onUpdateFolder = viewModel::updateFolder,
                         onDeleteFolder = viewModel::deleteFolder,
-                        onUpdateSettings = viewModel::updateSettings,
                         onPreviewVisibilityChange = { previewOpen = it },
-                        onDrawerVisibilityChange = { drawerOpen = it },
                     )
 
-                    Dest.Album -> AlbumScreen(
+                    Dest.Groups -> NotebookGroupsScreen(
                         notes = notes,
+                        groups = groups,
                         contentPadding = padding,
-                        onOpenMedia = { noteId, index ->
-                            backStack.add(Dest.MediaViewer(noteId, index))
-                        },
+                        onOpen = { backStack.add(Dest.GroupNotes(it)) },
+                        onCreate = viewModel::createGroup,
+                        onUpdate = viewModel::updateGroup,
+                        onDelete = viewModel::deleteGroup,
                     )
 
                     Dest.Focus -> FocusScreen(
@@ -376,8 +333,51 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                         },
                     )
 
-                    // 旧设置目标仅在恢复拦截前短暂存在，渲染空页底。
-                    Dest.Settings, is Dest.SettingsDetail -> Box(Modifier.fillMaxSize())
+                    Dest.Settings -> SettingsScreen(
+                        settings = settings,
+                        noteCount = notes.size,
+                        contentPadding = padding,
+                        onOpen = { backStack.add(Dest.SettingsDetail(it)) },
+                        searchActive = settingsSearch,
+                        onCloseSearch = { settingsSearch = false },
+                    )
+
+                    is Dest.SettingsDetail -> when (dest.page) {
+                        SettingsPage.Appearance -> AppearanceSettings(
+                            settings = settings, contentPadding = padding, onBack = ::goBack,
+                            onUpdate = viewModel::updateSettings, showHeader = false,
+                        )
+                        SettingsPage.Components -> ComponentsSettings(
+                            settings = settings, contentPadding = padding, onBack = ::goBack,
+                            onUpdate = viewModel::updateSettings,
+                            onComponentChanged = { componentRevision++ }, showHeader = false,
+                        )
+                        SettingsPage.Data -> DataSettings(
+                            noteCount = notes.count { !it.archived && it.deletedAt == null },
+                            archiveCount = notes.count { it.archived },
+                            trashCount = notes.count { it.deletedAt != null },
+                            importedCount = notes.count { note ->
+                                groups.any { it.name == "导入" && note.id in it.noteIds }
+                            },
+                            settings = settings,
+                            contentPadding = padding,
+                            onBack = ::goBack,
+                            onOpenArchive = { backStack.add(Dest.Archive) },
+                            onOpenTrash = { backStack.add(Dest.Trash) },
+                            onImportDocument = viewModel::importDocument,
+                            onExportDocx = viewModel::exportDocx,
+                            onCloudUpload = viewModel::cloudUpload,
+                            onCloudRestore = viewModel::cloudRestore,
+                            onUpdateSettings = viewModel::updateSettings,
+                            exportJson = viewModel::exportJson,
+                            onClearAll = viewModel::clearAll,
+                            showHeader = false,
+                        )
+                        SettingsPage.About -> AboutScreen(
+                            settings = settings, onUpdate = viewModel::updateSettings,
+                            contentPadding = padding, onBack = ::goBack, showHeader = false,
+                        )
+                    }
 
                     is Dest.Editor -> {
                         val note = notes.firstOrNull { it.id == dest.noteId }
@@ -471,40 +471,43 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                 }
             }
 
-            // 顶部标题栏浮层：相册 / 专注一级页由外壳渲染悬浮
-            // 玻璃标题栏（标题 = 页名，trailing 头像进设置）；
-            // 笔记页保留其 TopSearchBar 作页眉。
-            AnimatedVisibility(
-                visible = current == Dest.Album || current == Dest.Focus,
-                enter = slideInVertically(
-                    if (motion) TokiMotion.surfaceEnter() else tween(0),
-                ) { -it / 2 } + fadeIn(if (motion) TokiMotion.fade() else tween(0)),
-                exit = slideOutVertically(
-                    if (motion) TokiMotion.menuExit() else tween(0),
-                ) { -it / 2 } + fadeOut(if (motion) TokiMotion.fade() else tween(0)),
-                modifier = Modifier.align(Alignment.TopCenter),
-            ) {
+            val headerTitle = when (val page = current) {
+                Dest.Focus -> R.string.nav_focus
+                Dest.Groups -> R.string.nav_groups
+                Dest.Calendar -> R.string.tab_stats
+                Dest.Settings -> R.string.nav_settings
+                is Dest.SettingsDetail -> when (page.page) {
+                    SettingsPage.Appearance -> R.string.settings_appearance
+                    SettingsPage.Components -> R.string.settings_components
+                    SettingsPage.Data -> R.string.settings_data
+                    SettingsPage.About -> R.string.settings_about
+                }
+                else -> null
+            }
+            if (headerTitle != null) {
                 ExpressiveTopBar(
-                    title = stringResource(
-                        if (current == Dest.Album) R.string.nav_album else R.string.nav_focus,
-                    ),
-                    modifier = Modifier.statusBarsPadding(),
+                    title = stringResource(headerTitle),
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+                    onBack = if (current is Dest.SettingsDetail) ({ goBack() }) else null,
                     trailing = {
-                        AvatarButton(
-                            avatarEmoji = settings.avatarEmoji,
-                            avatarPath = settings.avatarPath,
-                            onClick = {
-                                settingsInitialPage = null
-                                settingsOpen = true
-                            },
-                        )
+                        Row {
+                            if (current == Dest.Settings) {
+                                GlassIconButton(
+                                    icon = Icons.Rounded.Search,
+                                    contentDescription = stringResource(R.string.search_settings),
+                                    onClick = { settingsSearch = !settingsSearch },
+                                )
+                            }
+                            AvatarButton(
+                                avatarEmoji = settings.avatarEmoji,
+                                avatarPath = settings.avatarPath,
+                                onClick = { profileOpen = true },
+                            )
+                        }
                     },
                 )
             }
 
-            // 底部胶囊 + 独立新建钮浮层：只在一级页显示，
-            // 预览 / 抽屉打开时隐藏。独立圆钮恒为新建笔记，
-            // 不再随 tab 换功能。
             AnimatedVisibility(
                 visible = showNavBar,
                 enter = slideInVertically(
@@ -526,79 +529,28 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                         .padding(bottom = 8.dp),
                     glass = chromeGlass,
                     entries = navEntries,
-                    action = {
-                        NavActionButton(
-                            icon = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.entry_new),
-                            onClick = {
-                                val note = viewModel.createNote()
-                                openNote(note.id)
-                            },
-                            glass = chromeGlass,
-                        )
-                    },
+                    action = if (selectedTab == Dest.Notes) {
+                        {
+                            NavActionButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.entry_new),
+                                onClick = { openNote(viewModel.createNote().id) },
+                                glass = chromeGlass,
+                            )
+                        }
+                    } else null,
                 )
             }
 
-            AnimatedVisibility(
-                visible = drawerOpen,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(160)),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                DrawerSystemBarScrim()
-            }
-
-            // 设置 sheet 浮层（兄弟层，玻璃采样内容根）。
-            if (settingsOpen) {
-                SettingsSheet(
+            if (profileOpen) {
+                ProfileSheet(
                     settings = settings,
-                    noteCount = notes.size,
-                    dataNoteCount = notes.count { !it.archived && it.deletedAt == null },
-                    archiveCount = notes.count { it.archived },
-                    trashCount = notes.count { it.deletedAt != null },
-                    importedCount = notes.count { note ->
-                        groups.any { it.name == "导入" && note.id in it.noteIds }
-                    },
-                    hazeState = hazeState,
-                    onDismiss = { settingsOpen = false },
-                    onOpenArchive = { backStack.add(Dest.Archive) },
-                    onOpenTrash = { backStack.add(Dest.Trash) },
-                    onUpdateSettings = viewModel::updateSettings,
-                    onComponentChanged = { componentRevision++ },
-                    onImportDocument = viewModel::importDocument,
-                    onExportDocx = viewModel::exportDocx,
-                    onCloudUpload = viewModel::cloudUpload,
-                    onCloudRestore = viewModel::cloudRestore,
-                    exportJson = viewModel::exportJson,
-                    onClearAll = viewModel::clearAll,
-                    initialPage = settingsInitialPage?.let {
-                        runCatching { SettingsPage.valueOf(it) }.getOrNull()
-                    },
+                    onUpdate = viewModel::updateSettings,
+                    onDismiss = { profileOpen = false },
                 )
             }
         }
     }
 
     UpdateAnnouncementHost(channel = settings.updateChannel)
-}
-
-@Composable
-private fun DrawerSystemBarScrim() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(Color.Black.copy(alpha = 0.42f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                .background(Color.Black.copy(alpha = 0.42f)),
-        )
-    }
 }

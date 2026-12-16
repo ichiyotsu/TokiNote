@@ -1274,33 +1274,26 @@ private fun EditorDatePicker(
     val state = androidx.compose.material3.rememberDatePickerState(
         initialSelectedDateMillis = initialDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
-    androidx.compose.material3.DatePickerDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        colors = androidx.compose.material3.DatePickerDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        onApply(
-                            java.time.Instant.ofEpochMilli(millis)
-                                .atZone(java.time.ZoneOffset.UTC)
-                                .toLocalDate(),
-                        )
-                    }
-                },
-            ) {
-                androidx.compose.material3.Text(stringResource(R.string.timer_confirm))
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text(stringResource(R.string.action_cancel))
+    TokiDialog(
+        title = stringResource(R.string.editor_custom_datetime),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.timer_confirm),
+        onConfirm = {
+            state.selectedDateMillis?.let { millis ->
+                onApply(
+                    java.time.Instant.ofEpochMilli(millis)
+                        .atZone(java.time.ZoneOffset.UTC)
+                        .toLocalDate(),
+                )
             }
         },
     ) {
-        androidx.compose.material3.DatePicker(state = state)
+        androidx.compose.material3.DatePicker(
+            state = state,
+            title = null,
+            colors = androidx.compose.material3.DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+        )
     }
 }

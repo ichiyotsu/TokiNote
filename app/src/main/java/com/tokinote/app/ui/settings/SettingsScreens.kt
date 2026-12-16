@@ -61,7 +61,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
@@ -111,9 +109,9 @@ import com.tokinote.app.ui.components.SegmentedColumn
 import com.tokinote.app.ui.components.SegmentedListItem
 import com.tokinote.app.ui.components.SettingsSectionTitle
 import com.tokinote.app.ui.components.TokiDialog
+import com.tokinote.app.ui.components.TokiFloatingBottomSheet
 import com.tokinote.app.ui.components.segmentedShape
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -378,66 +376,37 @@ private fun FontPicker(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            presets.forEach { font ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = fontLabel(font),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (font == shown && shown != AppFont.Custom) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                    },
-                    onClick = {
-                        onSelect(font, "")
-                        expanded = false
-                    },
-                    trailingIcon = if (font == shown && shown != AppFont.Custom) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
+        if (expanded) TokiFloatingBottomSheet(onDismiss = { expanded = false }) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.settings_font),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleMedium,
                 )
-            }
-            customFonts.forEach { font ->
-                val isSelected = selected == AppFont.Custom && selectedPath == font.path
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = font.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    onClick = {
-                        onSelect(AppFont.Custom, font.path)
-                        expanded = false
-                    },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isSelected) {
+
+                presets.forEach { font ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = fontLabel(font),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (font == shown && shown != AppFont.Custom) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        onClick = {
+                            onSelect(font, "")
+                            expanded = false
+                        },
+                        trailingIcon = if (font == shown && shown != AppFont.Custom) {
+                            {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
@@ -445,23 +414,59 @@ private fun FontPicker(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            IconButton(
-                                onClick = {
-                                    expanded = false
-                                    onDeleteCustom(font)
+                        } else {
+                            null
+                        },
+                    )
+                }
+                customFonts.forEach { font ->
+                    val isSelected = selected == AppFont.Custom && selectedPath == font.path
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = font.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
                                 },
-                                modifier = Modifier.size(30.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.font_delete_title),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        onClick = {
+                            onSelect(AppFont.Custom, font.path)
+                            expanded = false
+                        },
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        expanded = false
+                                        onDeleteCustom(font)
+                                    },
+                                    modifier = Modifier.size(30.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = stringResource(R.string.font_delete_title),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
     }
@@ -1100,22 +1105,6 @@ private fun UpdateChannelDropdown(
         label = "updateChannelArrow",
     )
     val selectedLabel = if (settings.updateChannel == "beta") "Beta" else "Release"
-    var menuAppeared by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            menuAppeared = false
-            delay(16)
-            menuAppeared = true
-        } else {
-            menuAppeared = false
-        }
-    }
-    val menuScale by animateFloatAsState(
-        targetValue = if (menuAppeared) 1f else 0.86f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
-        label = "updateMenuScale",
-    )
-
     Box {
         Row(
             modifier = Modifier
@@ -1139,60 +1128,60 @@ private fun UpdateChannelDropdown(
                     .graphicsLayer { rotationZ = rotation },
             )
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.graphicsLayer {
-                scaleX = menuScale
-                scaleY = menuScale
-                transformOrigin = TransformOrigin(1f, 0f)
-            },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 4.dp,
-            shadowElevation = 10.dp,
-        ) {
-            listOf("release" to "Release", "beta" to "Beta").forEach { (value, label) ->
-                val selected = settings.updateChannel == value
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                    },
-                    onClick = {
-                        onUpdate { it.copy(updateChannel = value) }
-                        expanded = false
-                    },
-                    trailingIcon = if (selected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            } else {
-                                Color.Transparent
-                            },
-                        ),
+        if (expanded) TokiFloatingBottomSheet(onDismiss = { expanded = false }) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.update_channel_picker),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleMedium,
                 )
+
+                listOf("release" to "Release", "beta" to "Beta").forEach { (value, label) ->
+                    val selected = settings.updateChannel == value
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        onClick = {
+                            onUpdate { it.copy(updateChannel = value) }
+                            expanded = false
+                        },
+                        trailingIcon = if (selected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                } else {
+                                    Color.Transparent
+                                },
+                            ),
+                    )
+                }
             }
         }
     }

@@ -24,11 +24,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tokinote.app.R
+import com.tokinote.app.ui.components.TokiFloatingBottomSheet
 import com.tokinote.app.data.ReleaseInfo
 import com.tokinote.app.data.UpdateChecker
 import java.io.File
@@ -114,15 +112,9 @@ fun UpdateAnnouncementHost(channel: String) {
         }
     }
 
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-    ModalBottomSheet(
-        onDismissRequest = { if (!downloading) info = null },
-        sheetState = sheetState,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    TokiFloatingBottomSheet(
+        onDismiss = { info = null },
+        canDismiss = !downloading,
     ) {
         Column(
             modifier = Modifier

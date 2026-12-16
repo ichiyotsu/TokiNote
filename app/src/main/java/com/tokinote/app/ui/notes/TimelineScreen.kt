@@ -1,5 +1,9 @@
 package com.tokinote.app.ui.notes
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,7 +63,6 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.data.NoteGroup
 import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalHazeState
-import com.tokinote.app.ui.theme.tokiChromeGlassModifier
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
@@ -76,52 +79,35 @@ fun TimelineScreen(
     folders: List<AlbumFolder>,
     labels: List<Label>,
     settings: AppSettings,
-    showAlbumInDrawer: Boolean = true,
+    groupId: String? = null,
+    initiallyShowingAlbum: Boolean = false,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues,
     onOpenNote: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
-    onOpenFocusStats: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onTodoToggle: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     onArchiveNote: (String) -> Unit,
     onTrashNote: (String) -> Unit,
-    onCreateGroup: (String, Set<String>) -> NoteGroup?,
-    onUpdateGroup: (String, String, Set<String>) -> Boolean,
-    onDeleteGroup: (String) -> Unit,
     onCreateFolder: (String, Set<String>) -> AlbumFolder?,
     onUpdateFolder: (String, String, Set<String>) -> Boolean,
     onDeleteFolder: (String) -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPreviewVisibilityChange: (Boolean) -> Unit = {},
-    onDrawerVisibilityChange: (Boolean) -> Unit = {},
 ) {
-    var tab by rememberSaveable { mutableStateOf(HomeTab.Notes) }
+    var showingAlbum by rememberSaveable(groupId, initiallyShowingAlbum) { mutableStateOf(groupId == null && initiallyShowingAlbum) }
     var query by rememberSaveable { mutableStateOf("") }
     var viewMode by rememberSaveable { mutableStateOf(HomeViewMode.List) }
-    var sortAscending by rememberSaveable { mutableStateOf(false) }
-    var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderId by rememberSaveable { mutableStateOf<String?>(null) }
-    var drawerOpen by remember { mutableStateOf(false) }
-    var groupSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var editingGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     var folderSheetOpen by rememberSaveable { mutableStateOf(false) }
     var editingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var previewNote by remember { mutableStateOf<Note?>(null) }
     var previewBounds by remember { mutableStateOf<Rect?>(null) }
 
-    val comparator = remember(sortAscending) {
-        if (sortAscending) {
-            compareBy<Note> { it.updatedAt }
-        } else {
-            compareByDescending<Note> { it.updatedAt }
-        }
+    val activeNotes = remember(notes) {
+        notes.filter { !it.archived && it.deletedAt == null }.sortedByDescending { it.updatedAt }
     }
-    val activeNotes = remember(notes, comparator) {
-        notes.filter { !it.archived && it.deletedAt == null }.sortedWith(comparator)
-    }
-    val selectedGroup = groups.firstOrNull { it.id == selectedGroupId }
-    val groupNotes = remember(activeNotes, selectedGroup) {
-        if (selectedGroup == null) activeNotes else activeNotes.filter { it.id in selectedGroup.noteIds }
+    val selectedGroup = groups.firstOrNull { it.id == groupId }
+    val groupNotes = remember(activeNotes, groupId, selectedGroup) {
+        if (groupId == null) activeNotes else activeNotes.filter { it.id in selectedGroup?.noteIds.orEmpty() }
     }
     val searchedNotes = remember(groupNotes, query) {
         if (query.isBlank()) {
@@ -153,7 +139,7 @@ fun TimelineScreen(
                 )
             }
         }.let { photos ->
-            if (sortAscending) photos.sortedBy { it.date } else photos.sortedByDescending { it.date }
+            photos.sortedByDescending { it.date }
         }
     }
     val selectedFolder = folders.firstOrNull { it.id == selectedFolderId }
@@ -163,29 +149,13 @@ fun TimelineScreen(
 
     var headerHeight by remember { mutableIntStateOf(0) }
     val headerInset = with(LocalDensity.current) { headerHeight.toDp() }
-
-    // 本页自己的 hazeState：内容盒挂 hazeSource，页眉与抽屉是它的
-    // 兄弟浮层（玻璃在 source 子树内会被抑制成平 veil）。玻璃走
-    // 全局统一配方 32dp 模糊 + surfaceContainer veil 45%。
     val hazeState = rememberHazeState()
-    val chromeGlass = tokiChromeGlassModifier(hazeState)
 
-    LaunchedEffect(previewNote) {
-        onPreviewVisibilityChange(previewNote != null)
-    }
-    LaunchedEffect(drawerOpen) {
-        onDrawerVisibilityChange(drawerOpen)
-    }
-    LaunchedEffect(showAlbumInDrawer) {
-        // 相册移到到栏后，抽屉里不再提供相册入口；之前停在相册页的状态回到笔记页。
-        if (!showAlbumInDrawer && tab == HomeTab.Album) tab = HomeTab.Notes
-    }
+    LaunchedEffect(previewNote) { onPreviewVisibilityChange(previewNote != null) }
     androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose {
-            onPreviewVisibilityChange(false)
-            onDrawerVisibilityChange(false)
-        }
+        onDispose { onPreviewVisibilityChange(false) }
     }
+
 
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     Box(
@@ -202,8 +172,8 @@ fun TimelineScreen(
                 .fillMaxSize()
                 .hazeSource(hazeState),
         ) {
-            when (tab) {
-                HomeTab.Notes -> NoteFeed(
+            if (!showingAlbum) {
+                NoteFeed(
                     notes = searchedNotes,
                     labels = labels,
                     showTime = settings.showTime,
@@ -222,7 +192,8 @@ fun TimelineScreen(
                     },
                 )
 
-                HomeTab.Album -> AlbumContent(
+            } else {
+                AlbumContent(
                     photos = visiblePhotos,
                     viewMode = viewMode,
                     contentPadding = contentPadding,
@@ -236,16 +207,6 @@ fun TimelineScreen(
                     onOpenMedia = onOpenMedia,
                 )
 
-                HomeTab.Stats -> CalendarScreen(
-                    notes = searchedNotes,
-                    // 顶部安全区已由外层 Box 垫好，这里只传底部，
-                    // CalendarScreen 内部再叠 topInset（页眉高度）。
-                    contentPadding = PaddingValues(
-                        bottom = contentPadding.calculateBottomPadding(),
-                    ),
-                    topInset = headerInset,
-                    onOpenNote = onOpenNote,
-                )
             }
         }
 
@@ -259,102 +220,56 @@ fun TimelineScreen(
             // 页眉玻璃件（菜单钮 / 搜索胶囊 / 头像）采样本页
             // hazeState，须覆盖外壳提供的 LocalHazeState。
             CompositionLocalProvider(LocalHazeState provides hazeState) {
-                TopSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    viewMode = viewMode,
-                    onToggleView = {
-                        viewMode = if (viewMode == HomeViewMode.List) {
-                            HomeViewMode.Grid
-                        } else {
-                            HomeViewMode.List
+                Column {
+                    TopSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        viewMode = viewMode,
+                        onToggleView = {
+                            viewMode = if (viewMode == HomeViewMode.List) HomeViewMode.Grid else HomeViewMode.List
+                        },
+                        avatarEmoji = settings.avatarEmoji,
+                        avatarPath = settings.avatarPath,
+                        onBack = onBack,
+                        onAvatar = onOpenProfile,
+                    )
+                    if (groupId == null) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(!showingAlbum, { showingAlbum = false }, { Text(stringResource(R.string.nav_notes)) })
+                            FilterChip(showingAlbum, { showingAlbum = true }, { Text(stringResource(R.string.nav_album)) })
                         }
-                    },
-                    sortAscending = sortAscending,
-                    onToggleSort = { sortAscending = !sortAscending },
-                    avatarEmoji = settings.avatarEmoji,
-                    avatarPath = settings.avatarPath,
-                    showViewSort = tab != HomeTab.Stats,
-                    onMenu = { drawerOpen = true },
-                    onAvatar = onOpenSettings,
-                )
+                    }
+                    if (showingAlbum) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(selectedFolder == null, { selectedFolderId = null }, { Text(stringResource(R.string.drawer_all_photos)) })
+                            folders.forEach { folder ->
+                                FilterChip(
+                                    selected = folder.id == selectedFolderId,
+                                    onClick = { selectedFolderId = folder.id },
+                                    label = { Text(folder.name, maxLines = 1) },
+                                )
+                            }
+                            if (selectedFolder != null) {
+                                TextButton(onClick = {
+                                    editingFolderId = selectedFolder.id
+                                    folderSheetOpen = true
+                                }) { Text(stringResource(R.string.folder_edit)) }
+                            }
+                            TextButton(onClick = {
+                                editingFolderId = null
+                                folderSheetOpen = true
+                            }) { Text(stringResource(R.string.folder_add)) }
+                        }
+                    }
+                }
             }
         }
-    }
-
-    GroupDrawer(
-        open = drawerOpen,
-        selectedTab = tab,
-        showAlbum = showAlbumInDrawer,
-        groups = groups,
-        folders = folders,
-        selectedGroupId = selectedGroupId,
-        selectedFolderId = selectedFolderId,
-        activeNotes = activeNotes,
-        photos = allPhotos,
-        topInset = contentPadding.calculateTopPadding(),
-        glass = chromeGlass,
-        onDismiss = { drawerOpen = false },
-        onSelectTab = {
-            tab = it
-            drawerOpen = false
-        },
-        onSelectGroup = {
-            tab = HomeTab.Notes
-            selectedGroupId = it
-            drawerOpen = false
-        },
-        onSelectFolder = {
-            tab = HomeTab.Album
-            selectedFolderId = it
-            drawerOpen = false
-        },
-        onCreateGroup = {
-            editingGroupId = null
-            groupSheetOpen = true
-            drawerOpen = false
-        },
-        onEditGroup = {
-            editingGroupId = it.id
-            groupSheetOpen = true
-            drawerOpen = false
-        },
-        onCreateFolder = {
-            editingFolderId = null
-            folderSheetOpen = true
-            drawerOpen = false
-        },
-        onEditFolder = {
-            editingFolderId = it.id
-            folderSheetOpen = true
-            drawerOpen = false
-        },
-    )
-
-    if (groupSheetOpen) {
-        NoteGroupSheet(
-            group = editingGroupId?.let { id -> groups.firstOrNull { it.id == id } },
-            notes = activeNotes,
-            groups = groups,
-            onDismiss = {
-                groupSheetOpen = false
-                editingGroupId = null
-            },
-            onSave = { name, noteIds ->
-                val editing = editingGroupId
-                if (editing == null) {
-                    onCreateGroup(name, noteIds)?.let { selectedGroupId = it.id }
-                } else {
-                    onUpdateGroup(editing, name, noteIds)
-                }
-            },
-            onDelete = editingGroupId?.let { id ->
-                {
-                    onDeleteGroup(id)
-                    if (selectedGroupId == id) selectedGroupId = null
-                }
-            },
-        )
     }
 
     if (folderSheetOpen) {
@@ -371,7 +286,7 @@ fun TimelineScreen(
                 if (editing == null) {
                     val created = onCreateFolder(name, paths)
                     if (created != null) {
-                        tab = HomeTab.Album
+                        showingAlbum = true
                         selectedFolderId = created.id
                         true
                     } else {

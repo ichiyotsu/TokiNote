@@ -13,3 +13,9 @@
 - 推送 `TokiNoteTest` 只跑单测并生成不可安装的未签名候选包。核对测试和签名后，从该分支确认的提交创建 `publish/TokiNoteTest/Test.N`，或手动打 `Test.N` 标签；流程在 APK 的包名、展示名、版本、测试与签名都通过后发布 GitHub prerelease（不设为 Latest）。使用发布分支时，成功后才创建正式的测试标签。
 - 公开测试 APK 必须使用 `Test.1` 建立的独立签名，GitHub Actions 使用 `TOKINOTE_TEST_KEYSTORE_BASE64`、`TOKINOTE_TEST_KEYSTORE_PASSWORD`、`TOKINOTE_TEST_KEY_ALIAS` 和 `TOKINOTE_TEST_KEY_PASSWORD`。配置缺失或不匹配时停止发布，不用正式钥匙或 Debug 钥匙代替。
 - 本轮测试包不从 App 内更新。规范见 TokiUI 的发布命名约定；其他应用的测试版本序列独立维护。
+
+## 笔记导航与弹层
+
+- 底栏：笔记、分组、统计、设置；启用专注组件时另有专注。设置是页面，头像只打开「我的」。笔记页切换笔记与相册，保留相册文件夹和照片；分组页可新建、编辑和查看分组。
+- 已移除时间排序开关，保留原默认顺序。专注页的总结与设置始终同排，空间不足时文字允许换行。
+- 应用弹层参考 TokiMusic 的播放器更多页：底部浮出、两侧与底部留边、圆角和磨砂，交互内容与底部分开。保留原生文件选择器及全屏图片/文档查看器。验收时重点检查窄屏、横屏与大号字下的底栏及浮层可达性。

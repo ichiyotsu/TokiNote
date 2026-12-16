@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -57,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,8 +74,6 @@ import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
 import com.tokinote.app.ui.LocalMotionEnabled
 import com.tokinote.app.ui.TokiMotion
-import com.tokinote.app.ui.components.SegmentedColumn
-import com.tokinote.app.ui.components.SegmentedListItem
 import com.tokinote.app.ui.components.TokiDialog
 import com.tokinote.app.ui.formatElapsed
 import com.tokinote.app.ui.pressScale
@@ -87,7 +87,7 @@ fun FocusScreen(
     onReset: () -> Unit,
     onSkip: () -> Unit,
     onOpenTimerSettings: () -> Unit,
-    // 专注统计入口（页内入口行）；外壳接线前默认空实现。
+    // 专注统计入口；保留外壳既有的跳转回调。
     onOpenFocusStats: () -> Unit = {},
     onScheduleIndefinite: (Long) -> Unit,
     onEnd: () -> EndedSegment,
@@ -149,39 +149,25 @@ fun FocusScreen(
             .fillMaxSize()
             .padding(contentPadding),
     ) {
-        SegmentedColumn(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(top = 8.dp),
+                .padding(top = 8.dp)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SegmentedListItem(
+            FocusShortcut(
                 title = stringResource(R.string.focus_summary),
                 icon = Icons.Filled.BarChart,
-                index = 0,
-                count = 2,
                 onClick = onOpenFocusStats,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Filled.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            SegmentedListItem(
+            FocusShortcut(
                 title = stringResource(R.string.focus_settings),
                 icon = Icons.Filled.Settings,
-                index = 1,
-                count = 2,
                 onClick = onOpenTimerSettings,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Filled.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
         BoxWithConstraints(
@@ -300,6 +286,35 @@ fun FocusScreen(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FocusShortcut(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceContainer,
+        contentColor = colors.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
             )
         }
     }

@@ -110,7 +110,9 @@ fun FloatingNavBar(
     val density = LocalDensity.current
     // 条目等分：单项名义 64dp、高 56dp，窄屏按可用宽收缩不溢出。
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val itemWidth = minOf(64f, (screenWidthDp - 128f) / entries.size.coerceAtLeast(1)).coerceAtLeast(40f).dp
+    val fixedWidthDp = if (action == null) 40f else 112f
+    val itemWidth = ((screenWidthDp - fixedWidthDp) / entries.size.coerceAtLeast(1))
+        .coerceIn(32f, 64f).dp
     val itemWidthPx = with(density) { itemWidth.toPx() }
     // 当前页不在胶囊条目内时 selectedIndex = -1，指示器淡出（停在上次
     // 位置），不钳制到 0 跳回首项。

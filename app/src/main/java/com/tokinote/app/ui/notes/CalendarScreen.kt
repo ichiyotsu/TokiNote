@@ -51,17 +51,7 @@ private enum class StatsScope { Year, Month, Week }
 private val monthTitle = DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA)
 private val dayTitle = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
 
-/**
- * 笔记统计：年 / 月 / 周三种粒度，整页可滚动，日历随粒度切换。
- *
- * 不自绘标题栏：本页既是二级页（Dest.Calendar，外壳不渲染
- * 标题栏、签名里也没有返回回调），又嵌在笔记页统计 Tab 的
- * 搜索栏之下，加 ExpressiveTopBar 会在嵌入态与页眉冲突。
- * 页眉即粒度 PillGroup + 年月周导航行；月网格进
- * surfaceContainer 分组容器，选中日主色、有记录日高一阶。
- * contentPadding 顶部由调用方保证（二级页是安全区，嵌入态
- * TimelineScreen 已清零并以 topInset 传页眉高度）。
- */
+/** Calendar statistics; the application shell owns its header and bottom navigation. */
 @Composable
 fun CalendarScreen(
     notes: List<Note>,

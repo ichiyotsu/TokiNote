@@ -219,6 +219,7 @@ fun MediaViewerScreen(
         val file = File(currentPath)
         TokiDialog(
             title = stringResource(R.string.album_info),
+            hazeState = hazeState,
             icon = Icons.Filled.Info,
             confirmText = stringResource(R.string.action_done),
             onConfirm = { showInfo = false },

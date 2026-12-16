@@ -12,9 +12,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,35 +34,19 @@ import com.tokinote.app.ui.components.AvatarButton
 import com.tokinote.app.ui.components.TokiLongPressLabel
 import com.tokinote.app.ui.theme.TokiScrollChipBackdrop
 
-enum class HomeTab { Notes, Album, Stats }
 
 enum class HomeViewMode { List, Grid }
 
-/**
- * 笔记页页眉（设计重构第三阶段）：分离式玻璃件一排——左侧
- * 56dp 玻璃圆菜单钮、中间玻璃搜索胶囊、右侧 56dp 头像钮
- * （AvatarButton，点按进设置 sheet），与相册 / 专注的悬浮
- * 标题栏同一语言。玻璃统一配方 32dp 模糊 + 45% veil，恒带
- * 磨砂、不随滚动淡入淡出。
- *
- * 树位置：本组件位于 TimelineScreen 内容 hazeSource 盒之外、
- * 与内容同级的兄弟浮层，玻璃采样本页 hazeState（由
- * TimelineScreen 以 LocalHazeState 提供），不被防递归抑制。
- * 视图 / 排序是搜索胶囊内的普通图标钮（不再各占一个玻璃
- * 圆，窄屏下搜索框才有宽度），长按标签在下方。
- */
+/** Notes/album search, with optional back navigation for a group and a My profile entry. */
 @Composable
 fun TopSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     viewMode: HomeViewMode,
     onToggleView: () -> Unit,
-    sortAscending: Boolean,
-    onToggleSort: () -> Unit,
     avatarEmoji: String,
     avatarPath: String = "",
-    showViewSort: Boolean,
-    onMenu: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onAvatar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,12 +57,14 @@ fun TopSearchBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TopActionButton(
-            icon = Icons.Filled.Menu,
-            contentDescription = stringResource(R.string.drawer_open),
-            tooltip = stringResource(R.string.tooltip_navigation),
-            onClick = onMenu,
-        )
+        if (onBack != null) {
+            TopActionButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+                tooltip = stringResource(R.string.action_back),
+                onClick = onBack,
+            )
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -138,7 +123,7 @@ fun TopSearchBar(
                         onClick = { onQueryChange("") },
                     )
                 }
-                if (showViewSort) {
+                run {
                     SearchBarIconButton(
                         icon = if (viewMode == HomeViewMode.Grid) {
                             Icons.Filled.ViewAgenda
@@ -155,14 +140,7 @@ fun TopSearchBar(
                         tooltip = stringResource(R.string.tooltip_view_mode),
                         onClick = onToggleView,
                     )
-                    SearchBarIconButton(
-                        icon = Icons.Filled.SwapVert,
-                        contentDescription = stringResource(
-                            if (sortAscending) R.string.sort_descending else R.string.sort_ascending,
-                        ),
-                        tooltip = stringResource(R.string.tooltip_sort),
-                        onClick = onToggleSort,
-                    )
+
                 }
             }
         }

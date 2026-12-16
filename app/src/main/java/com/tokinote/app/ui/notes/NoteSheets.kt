@@ -27,16 +27,12 @@ import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,31 +52,17 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.data.TextSize
 import com.tokinote.app.data.TextWeight
 import com.tokinote.app.ui.components.TokiDialog
+import com.tokinote.app.ui.components.TokiFloatingBottomSheet
 import com.tokinote.app.ui.components.segmentedShape
 import com.tokinote.app.ui.theme.tokiPillColor
 
-/**
- * 笔记类 sheet 的统一容器：ModalBottomSheet 是独立窗口，
- * 内容源玻璃跨窗口采样不可靠，不强套玻璃，走实色
- * surfaceContainerLow + 顶圆角 28dp（深 #0E0E10 / 浅
- * #F7F7F9，与页底拉开一阶）。
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Shared floating sheet for note actions. */
 @Composable
 fun SheetContainer(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
+    TokiFloatingBottomSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
