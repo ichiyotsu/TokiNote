@@ -1,0 +1,48 @@
+name: Publish the signed TokiNoteTest Test.1
+on:
+  push:
+    branches: ['release-staging/Test.1']
+concurrency:
+  group: tokinote-test1-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the previously signed release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find release-staging-input -maxdepth 1 -type f -name 'apk.*' | wc -l)" -eq 12
+          cat release-staging-input/apk.* > TokiNoteTest-Test.1.apk
+          printf '%s  %s\n' 15391d0836088c3b5b8dd1e58bbb008403e4597a1eb3542e4136937226b0b2d4 TokiNoteTest-Test.1.apk | sha256sum -c -
+          test "$(stat -c %s TokiNoteTest-Test.1.apk)" -eq 9404188
+          unzip -tq TokiNoteTest-Test.1.apk
+      - name: Publish Test.1 for Android only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          standard_ref=39e03184989b2f506ed0edfd9d33dae7ee8afeff
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/TokiNoteTest" --jq .object.sha)"
+          test "$branch_head" = "$standard_ref"
+          cat > release-notes.md <<'EOF'
+          Android 预发布 · Test.1
+
+          1. 新增 Word 和 PDF 的本地导入。PDF 可在应用内翻页；DOCX 可预览正文、转为可编辑笔记，并保留原文件。旧 .doc 由设备的文档应用打开。
+          2. 此版使用独立包名和专用签名，可与 TokiNote 正式版并存。原有笔记不会自动迁移。
+
+          这是测试安装包，可能包含缺陷。建议日常使用正式版。
+          EOF
+          gh release create Test.1 TokiNoteTest-Test.1.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$standard_ref" --prerelease --latest=false \
+            --title TokiNoteTest --notes-file release-notes.md
