@@ -9,4 +9,7 @@
 
 ## GitHub 测试发布
 
-推送 TokiNoteTest 分支触发单元测试与 Debug 构建，APK 放在 GitHub Actions 工件。要正式发布测试包，先配置专用的 TOKINOTE_TEST_KEYSTORE_BASE64、TOKINOTE_TEST_KEYSTORE_PASSWORD、TOKINOTE_TEST_KEY_ALIAS、TOKINOTE_TEST_KEY_PASSWORD；不要复用正式钥匙或临时 Debug 钥匙。流程已固定为公开的 test-261201 证书，签名不一致就停止；给该分支已验收的提交打形如 tokinote-test-261202 的标签。流程检查来源分支、版本、包名、展示名和签名，再创建独立 Android prerelease；失败不发布，不改 Latest。本轮测试包不从 App 内更新。
+- Android 测试包安装名、GitHub Release 标题均为 `TokiNoteTest`；版本与 Git 标签用 `Test.1`、`Test.2`、`Test.3` 顺序递增。APK 名为 `TokiNoteTest-Test.N.apk`。`versionCode = 261201 + N`，保证 `Test.1` 能覆盖旧 `261201`。已发出的旧标签与正式版版本规则不变。
+- 推送 `TokiNoteTest` 仅跑单测和独立 Debug 预览。核对测试和签名后，从该分支确认的提交创建 `publish/TokiNoteTest/Test.N`，或手动打 `Test.N` 标签；流程在 APK 的包名、展示名、版本、测试与签名都通过后发布 GitHub prerelease（不设为 Latest）。使用发布分支时，成功后才创建正式的测试标签。
+- 公开测试 APK 必须使用旧 `test-261201` 对应的独立签名，GitHub Actions 使用 `TOKINOTE_TEST_KEYSTORE_BASE64`、`TOKINOTE_TEST_KEYSTORE_PASSWORD`、`TOKINOTE_TEST_KEY_ALIAS` 和 `TOKINOTE_TEST_KEY_PASSWORD`。配置缺失或不匹配时停止发布，不用正式钥匙或 Debug 钥匙代替。
+- 本轮测试包不从 App 内更新。规范见 TokiUI 的发布命名约定；其他应用的测试版本序列独立维护。

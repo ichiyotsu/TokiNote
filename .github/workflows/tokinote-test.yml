@@ -1,31 +1,55 @@
 name: TokiNoteTest Android
 on:
   push:
-    branches: [TokiNoteTest]
-    tags: ["tokinote-test-*"]
+    branches: [TokiNoteTest, "publish/TokiNoteTest/Test.*"]
+    tags: ["Test.*"]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.code }}
+      version: ${{ steps.version.outputs.name }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: version
-        name: Check test release ref
+        name: Validate version and release source
         shell: bash
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^tokinote-test-([0-9]{6})$ ]]
-            code="${BASH_REMATCH[1]}"
-            git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/TokiNoteTest
-            echo "code=$code" >> "$GITHUB_OUTPUT"
-            echo "VERSION_NAME=$code" >> "$GITHUB_ENV"
-            echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/heads/TokiNoteTest ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="$GITHUB_REF_NAME"
+          else
+            [[ "$GITHUB_REF_NAME" == publish/TokiNoteTest/* ]]
+            version="${GITHUB_REF_NAME#publish/TokiNoteTest/}"
+          fi
+          [[ "$version" =~ ^Test\.([1-9][0-9]{0,5})$ ]]
+          number="${BASH_REMATCH[1]}"
+          code=$((261201 + number))
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/TokiNoteTest
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+      - name: Require the existing TokiNoteTest signing key
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.TOKINOTE_TEST_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TOKINOTE_TEST_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEY_PASSWORD }}
+        run: |
+          : "${TEST_KEYSTORE_BASE64:?Existing TokiNoteTest signing key is not configured}"
+          : "${KEYSTORE_PASSWORD:?Missing test signing password}"
+          : "${KEY_ALIAS:?Missing test signing alias}"
+          : "${KEY_PASSWORD:?Missing test signing key password}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,13 +60,13 @@ jobs:
       - name: Unit tests
         run: bash ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Build branch preview
-        if: github.ref_type == 'branch'
+        if: steps.version.outputs.publish == 'false'
         run: |
           bash ./gradlew :app:assembleDebug --no-daemon
           mkdir dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/TokiNoteTest-preview.apk
       - name: Build and check signed test APK
-        if: github.ref_type == 'tag'
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         env:
           TEST_KEYSTORE_BASE64: ${{ secrets.TOKINOTE_TEST_KEYSTORE_BASE64 }}
@@ -76,7 +100,7 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
   prerelease:
-    if: github.ref_type == 'tag'
+    if: needs.build.outputs.publish == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -89,8 +113,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ needs.build.outputs.version }}
+        shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" "TokiNoteTest-$VERSION_NAME.apk" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
-            --title "TokiNoteTest $VERSION_NAME" \
-            --notes "Android 测试版，不覆盖正式版，可能包含缺陷。"
+          refs=(--target "$GITHUB_SHA")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then refs=(--verify-tag); fi
+          gh release create "$VERSION_NAME" "TokiNoteTest-$VERSION_NAME.apk" \
+            --repo "$GITHUB_REPOSITORY" "${refs[@]}" --prerelease --latest=false \
+            --title "TokiNoteTest" \
+            --notes "${VERSION_NAME} · Android 测试版。不覆盖正式版，可能包含缺陷。新增本地 Word/PDF 导入及查看。"
