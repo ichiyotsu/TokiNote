@@ -49,7 +49,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.TOKINOTE_TEST_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEY_PASSWORD }}
-          TEST_CERT_SHA256: ${{ vars.TOKINOTE_TEST_CERT_SHA256 }}
+          # Certificate independently measured from the publicly released test-261201 APK.
+          TEST_CERT_SHA256: "48e8f433f84974f035d4d01cb344541b89ab7fa163875b6b69116edbcdbf3232"
         run: |
           : "${TEST_KEYSTORE_BASE64:?Configure the dedicated TokiNoteTest signing key}"
           : "${KEYSTORE_PASSWORD:?Missing test signing password}"

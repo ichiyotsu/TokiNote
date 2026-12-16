@@ -9,4 +9,4 @@
 
 ## GitHub 测试发布
 
-推送 TokiNoteTest 分支触发单元测试与 Debug 构建，APK 放在 GitHub Actions 工件。要正式发布测试包，先配置专用的 TOKINOTE_TEST_KEYSTORE_BASE64、TOKINOTE_TEST_KEYSTORE_PASSWORD、TOKINOTE_TEST_KEY_ALIAS、TOKINOTE_TEST_KEY_PASSWORD，以及公开证书指纹变量 TOKINOTE_TEST_CERT_SHA256；不要复用正式钥匙或临时 Debug 钥匙。确认上一版测试签名兼容后，给该分支已验收的提交打形如 tokinote-test-261202 的标签。流程检查来源分支、版本、包名、展示名和签名，再创建独立 Android prerelease；失败不发布，不改 Latest。本轮测试包不从 App 内更新。
+推送 TokiNoteTest 分支触发单元测试与 Debug 构建，APK 放在 GitHub Actions 工件。要正式发布测试包，先配置专用的 TOKINOTE_TEST_KEYSTORE_BASE64、TOKINOTE_TEST_KEYSTORE_PASSWORD、TOKINOTE_TEST_KEY_ALIAS、TOKINOTE_TEST_KEY_PASSWORD；不要复用正式钥匙或临时 Debug 钥匙。流程已固定为公开的 test-261201 证书，签名不一致就停止；给该分支已验收的提交打形如 tokinote-test-261202 的标签。流程检查来源分支、版本、包名、展示名和签名，再创建独立 Android prerelease；失败不发布，不改 Latest。本轮测试包不从 App 内更新。

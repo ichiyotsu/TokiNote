@@ -86,13 +86,11 @@ object DocxCodec {
                 if (parser.eventType == XmlPullParser.START_TAG) when (parser.name) {
                     "body" -> { bodyDepth = parser.depth; foundBody = true }
                     "t" -> if (bodyDepth > 0) text.append(parser.nextText()) else Unit
-                    "tab" -> if (bodyDepth > 0) text.append('	') else Unit
-                    "br", "cr" -> if (bodyDepth > 0) text.append('
-') else Unit
+                    "tab" -> if (bodyDepth > 0) text.append('\t') else Unit
+                    "br", "cr" -> if (bodyDepth > 0) text.append('\n') else Unit
                 }
                 if (parser.eventType == XmlPullParser.END_TAG && bodyDepth > 0) when (parser.name) {
-                    "p" -> text.append('
-')
+                    "p" -> text.append('\n')
                     "body" -> if (parser.depth == bodyDepth) bodyDepth = 0 else Unit
                 }
             }
