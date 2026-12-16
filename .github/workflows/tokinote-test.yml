@@ -1,0 +1,95 @@
+name: TokiNoteTest Android
+on:
+  push:
+    branches: [TokiNoteTest]
+    tags: ["tokinote-test-*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Check test release ref
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^tokinote-test-([0-9]{6})$ ]]
+            code="${BASH_REMATCH[1]}"
+            git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/TokiNoteTest
+            echo "code=$code" >> "$GITHUB_OUTPUT"
+            echo "VERSION_NAME=$code" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-37.0 build-tools;37.0.0
+      - name: Unit tests
+        run: bash ./gradlew :app:testDebugUnitTest --no-daemon
+      - name: Build branch preview
+        if: github.ref_type == 'branch'
+        run: |
+          bash ./gradlew :app:assembleDebug --no-daemon
+          mkdir dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/TokiNoteTest-preview.apk
+      - name: Build and check signed test APK
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.TOKINOTE_TEST_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TOKINOTE_TEST_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEY_PASSWORD }}
+          TEST_CERT_SHA256: ${{ vars.TOKINOTE_TEST_CERT_SHA256 }}
+        run: |
+          : "${TEST_KEYSTORE_BASE64:?Configure the dedicated TokiNoteTest signing key}"
+          : "${KEYSTORE_PASSWORD:?Missing test signing password}"
+          : "${KEY_ALIAS:?Missing test signing alias}"
+          : "${KEY_PASSWORD:?Missing test signing key password}"
+          : "${TEST_CERT_SHA256:?Pin the TokiNoteTest certificate SHA-256}"
+          export KEYSTORE_FILE="$RUNNER_TEMP/tokinote-test.p12"
+          printf %s "$TEST_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          bash ./gradlew :app:assembleRelease :app:lintVitalRelease --no-daemon
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.tokinote.test' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fx "application-label:'TokiNoteTest'" "$RUNNER_TEMP/apk-badging.txt"
+          digest="$("$tools/apksigner" verify --print-certs "$apk" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')"
+          [[ -n "$digest" && "${digest,,}" == "${TEST_CERT_SHA256,,}" ]]
+          mkdir dist
+          cp "$apk" "dist/TokiNoteTest-$VERSION_NAME.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokinote-test-apk
+          path: dist/*.apk
+          if-no-files-found: error
+  prerelease:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tokinote-test-apk
+      - name: Publish Android test release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "TokiNoteTest-$VERSION_NAME.apk" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "TokiNoteTest $VERSION_NAME" \
+            --notes "Android 测试版，不覆盖正式版，可能包含缺陷。"

@@ -713,7 +713,7 @@ fun DataSettings(
     onBack: () -> Unit,
     onOpenArchive: () -> Unit,
     onOpenTrash: () -> Unit,
-    onImportDocx: (Uri) -> Boolean,
+    onImportDocument: suspend (Uri) -> Boolean,
     onExportDocx: (Uri) -> Boolean,
     onCloudUpload: () -> Boolean,
     onCloudRestore: () -> Boolean,
@@ -741,16 +741,22 @@ fun DataSettings(
             onUpdateSettings { it.copy(syncFolderUri = uri.toString()) }
         }
     }
+    var importingDocument by remember { mutableStateOf(false) }
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
-            val ok = onImportDocx(uri)
-            Toast.makeText(
-                context,
-                if (ok) R.string.docx_imported else R.string.docx_failed,
-                Toast.LENGTH_SHORT,
-            ).show()
+        if (uri != null && !importingDocument) scope.launch {
+            importingDocument = true
+            try {
+                val ok = onImportDocument(uri)
+                Toast.makeText(
+                    context,
+                    if (ok) R.string.document_imported else R.string.document_import_failed,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } finally {
+                importingDocument = false
+            }
         }
     }
     val exportDocxLauncher = rememberLauncherForActivityResult(
@@ -836,11 +842,11 @@ fun DataSettings(
             SegmentedColumn {
                 SegmentedListItem(
                     title = stringResource(R.string.data_import),
-                    subtitle = stringResource(R.string.data_import_sub),
+                    subtitle = stringResource(if (importingDocument) R.string.document_importing else R.string.data_import_sub),
                     icon = Icons.Filled.FileDownload,
                     index = 0,
                     count = 1,
-                    onClick = { importLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) },
+                    onClick = { if (!importingDocument) importLauncher.launch(com.tokinote.app.data.documentMimeFilter()) },
                     trailing = {
                         Text(
                             text = importedCount.toString(),
@@ -1226,7 +1232,7 @@ fun AboutScreen(
         release = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { UpdateChecker.latest(settings.updateChannel) }
+                runCatching { UpdateChecker.latest(settings.updateChannel, context.packageName.startsWith("com.tokinote.test")) }
             }
             checking = false
             val info = result.getOrNull()

@@ -42,7 +42,9 @@ object UpdateChecker {
      * - beta 同时看 beta 和正式版，选择版本号更高的一个；
      *   beta 可能领先正式版多个版本。
      */
-    fun latest(channel: String = "release"): ReleaseInfo? {
+    fun latest(channel: String = "release", testBuild: Boolean = false): ReleaseInfo? {
+        // Test builds are installed alongside stable and must never offer a stable APK.
+        if (testBuild) return null
         val array = JSONArray(httpGet(RELEASES_URL))
         val releases = buildList {
             for (index in 0 until array.length()) {

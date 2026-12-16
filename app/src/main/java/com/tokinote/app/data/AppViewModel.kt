@@ -247,20 +247,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /* ----------------------------- data ----------------------------- */
 
-    fun importDocx(uri: android.net.Uri): Boolean {
+    suspend fun importDocument(uri: android.net.Uri): Boolean {
         val app = getApplication<Application>()
-        val title = DocxCodec.displayName(app, uri)
-        val body = DocxCodec.read(app, uri) ?: return false
+        val imported = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val attachment = Attachments.copyDocument(app, uri) ?: return@withContext null
+            val file = java.io.File(attachment.path)
+            val body = if (attachment.mime == NoteDocumentType.Docx.mime) {
+                DocxCodec.read(file) ?: run {
+                    file.delete()
+                    return@withContext null
+                }
+            } else ""
+            attachment to body
+        } ?: return false
+        val (attachment, body) = imported
         val group = _groups.value.firstOrNull { it.name == "导入" }
             ?: createGroup("导入", emptySet())
             ?: return false
         val note = Note(
             id = UUID.randomUUID().toString(),
-            title = title,
+            title = attachment.name.substringBeforeLast('.').ifBlank { attachment.name },
             body = body,
+            files = listOf(attachment),
             day = LocalDate.now().toEpochDay(),
-            createdAt = System.currentTimeMillis(),
-            updatedAt = System.currentTimeMillis(),
         )
         updateNotes { it + note }
         updateGroup(group.id, group.name, group.noteIds + note.id)

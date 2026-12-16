@@ -1,43 +1,24 @@
 package com.tokinote.app.data
 
-import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.File
+import java.io.IOException
+import java.util.zip.ZipFile
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** 极简 DOCX 读写：只处理正文段落，足够整篇笔记的导入/导出。 */
 object DocxCodec {
 
-    fun displayName(context: Context, uri: Uri): String =
-        runCatching {
-            context.contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-        }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "导入的笔记"
-
-    fun read(context: Context, uri: Uri): String? = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            ZipInputStream(input.buffered()).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    if (entry.name == "word/document.xml") {
-                        val xml = zip.readBytes().toString(Charsets.UTF_8)
-                        return@runCatching parseDocumentXml(xml)
-                    }
-                    zip.closeEntry()
-                }
-            }
+    fun read(file: File): String? = runCatching {
+        ZipFile(file).use { zip ->
+            val entry = zip.getEntry("word/document.xml") ?: return null
+            val xml = ByteArrayOutputStream()
+            zip.getInputStream(entry).use { input -> input.copyLimitedTo(xml, 2L * 1024 * 1024) }
+            parseDocumentXml(xml.toByteArray())
         }
-        null
     }.getOrNull()
 
     fun write(notes: List<Note>): ByteArray {
@@ -87,17 +68,39 @@ object DocxCodec {
             <w:body>$body<w:sectPr/></w:body></w:document>""".trimIndent()
     }
 
-    private fun parseDocumentXml(xml: String): String {
-        val paragraphs = Regex("<w:p(?:\\s[^>]*)?>(.*?)</w:p>", RegexOption.DOT_MATCHES_ALL)
-            .findAll(xml)
-            .map { paragraph ->
-                Regex("<w:t(?:\\s[^>]*)?>(.*?)</w:t>", RegexOption.DOT_MATCHES_ALL)
-                    .findAll(paragraph.groupValues[1])
-                    .joinToString("") { unescape(it.groupValues[1]) }
+    private fun parseDocumentXml(xml: ByteArray): String {
+        val parser = Xml.newPullParser().apply {
+            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            setInput(xml.inputStream(), null)
+        }
+        val wordNamespaces = setOf(
+            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+            "http://purl.oclc.org/ooxml/wordprocessingml/main",
+        )
+        var bodyDepth = 0
+        var foundBody = false
+        val text = StringBuilder()
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.namespace in wordNamespaces) {
+                if (parser.eventType == XmlPullParser.START_TAG) when (parser.name) {
+                    "body" -> { bodyDepth = parser.depth; foundBody = true }
+                    "t" -> if (bodyDepth > 0) text.append(parser.nextText()) else Unit
+                    "tab" -> if (bodyDepth > 0) text.append('	') else Unit
+                    "br", "cr" -> if (bodyDepth > 0) text.append('
+') else Unit
+                }
+                if (parser.eventType == XmlPullParser.END_TAG && bodyDepth > 0) when (parser.name) {
+                    "p" -> text.append('
+')
+                    "body" -> if (parser.depth == bodyDepth) bodyDepth = 0 else Unit
+                }
             }
-            .joinToString("\n")
-            .trim()
-        return paragraphs
+            if (text.length > 200_000) throw IOException("Document exceeds text preview limit")
+            parser.next()
+        }
+        if (!foundBody) throw IOException("Word document has no body")
+        return text.toString().trim()
     }
 
     private fun escape(value: String): String = value
@@ -106,10 +109,4 @@ object DocxCodec {
         .replace(">", "&gt;")
         .replace("\"", "&quot;")
 
-    private fun unescape(value: String): String = value
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
 }

@@ -147,6 +147,10 @@ fun JournalEditorScreen(
 
     var showFormat by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var previewPath by androidx.compose.runtime.saveable.rememberSaveable(note.id) { mutableStateOf<String?>(null) }
+    note.files.firstOrNull { it.path == previewPath }?.let { document ->
+        NoteDocumentViewer(document, onClose = { previewPath = null })
+    }
     var toolsExpanded by remember { mutableStateOf(false) }
     val layoutDirection = LocalLayoutDirection.current
     val editorPadding = PaddingValues(
@@ -337,6 +341,13 @@ fun JournalEditorScreen(
                                 icon = Icons.Filled.CalendarMonth,
                                 text = chipText,
                             )
+                        }
+                    }
+
+                    if (note.files.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        note.files.forEach { file ->
+                            NoteDocumentRow(file, onOpen = { previewPath = file.path })
                         }
                     }
 

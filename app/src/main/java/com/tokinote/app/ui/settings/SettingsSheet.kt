@@ -88,7 +88,7 @@ fun SettingsSheet(
     onOpenTrash: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onComponentChanged: () -> Unit,
-    onImportDocx: (Uri) -> Boolean,
+    onImportDocument: suspend (Uri) -> Boolean,
     onExportDocx: (Uri) -> Boolean,
     onCloudUpload: () -> Boolean,
     onCloudRestore: () -> Boolean,
@@ -235,7 +235,7 @@ fun SettingsSheet(
                                 onDismiss()
                                 onOpenTrash()
                             },
-                            onImportDocx = onImportDocx,
+                            onImportDocument = onImportDocument,
                             onExportDocx = onExportDocx,
                             onCloudUpload = onCloudUpload,
                             onCloudRestore = onCloudRestore,

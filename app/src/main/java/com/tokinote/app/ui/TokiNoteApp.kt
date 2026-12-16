@@ -566,7 +566,7 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                     onOpenTrash = { backStack.add(Dest.Trash) },
                     onUpdateSettings = viewModel::updateSettings,
                     onComponentChanged = { componentRevision++ },
-                    onImportDocx = viewModel::importDocx,
+                    onImportDocument = viewModel::importDocument,
                     onExportDocx = viewModel::exportDocx,
                     onCloudUpload = viewModel::cloudUpload,
                     onCloudRestore = viewModel::cloudRestore,

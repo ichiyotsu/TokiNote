@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "261201"
-val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 261201
+val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "261202"
+val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 261202
 val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")
 val compileSdkVersion: Int = System.getenv("COMPILE_SDK")?.toIntOrNull() ?: 37
 val targetSdkVersion: Int = System.getenv("TARGET_SDK")?.toIntOrNull() ?: compileSdkVersion
@@ -17,6 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "com.tokinote.test"
+        manifestPlaceholders["tokiNoteLabel"] = "@string/app_name"
         minSdk = 31
         targetSdk = targetSdkVersion
         versionCode = releaseVersionCode
@@ -35,6 +36,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".preview"
+            manifestPlaceholders["tokiNoteLabel"] = "TokiNoteTest Preview"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

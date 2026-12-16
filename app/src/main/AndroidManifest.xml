@@ -12,7 +12,7 @@
         android:name=".TokiNoteApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${tokiNoteLabel}"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
@@ -21,7 +21,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="${tokiNoteLabel}"
             android:theme="@style/Theme.TokiNote"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

@@ -75,7 +75,7 @@ fun UpdateAnnouncementHost(channel: String) {
         // 手动检查入口仍在设置 About 页，不受影响。
         if (isTestBuildVersion(current)) return@LaunchedEffect
         val latest = withContext(Dispatchers.IO) {
-            runCatching { UpdateChecker.latest(channel) }.getOrNull()
+            runCatching { UpdateChecker.latest(channel, context.packageName.startsWith("com.tokinote.test")) }.getOrNull()
         }
         if (latest != null && UpdateChecker.isNewer(latest.version, current)) {
             info = latest

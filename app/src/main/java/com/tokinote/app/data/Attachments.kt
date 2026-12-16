@@ -13,17 +13,7 @@ val JournalEmojis = listOf(
     "🎧", "📚", "🚴", "🏔️", "✨", "💡",
 )
 
-private val documentMimes = arrayOf(
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.ms-powerpoint",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-)
-
-fun documentMimeFilter(): Array<String> = documentMimes
+fun documentMimeFilter(): Array<String> = NoteDocumentType.entries.map { it.mime }.toTypedArray()
 
 /** 把选中的图片 / 文档复制进应用私有目录，保证卸载前一直可用。 */
 object Attachments {
@@ -38,19 +28,22 @@ object Attachments {
     }.getOrNull()
 
     fun copyDocument(context: Context, uri: Uri): JournalFile? = runCatching {
-        val name = displayName(context, uri) ?: "document"
+        val name = displayName(context, uri)?.takeIf { it.isNotBlank() } ?: "document"
+        val type = NoteDocumentType.identify(name, context.contentResolver.getType(uri))
+            ?: return null
         val dir = File(context.filesDir, "files").apply { mkdirs() }
-        val safeName = name.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
-        val target = File(dir, "${UUID.randomUUID()}_$safeName")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        JournalFile(
-            name = name,
-            path = target.absolutePath,
-            mime = context.contentResolver.getType(uri).orEmpty(),
-            size = target.length(),
-        )
+        val target = File(dir, "${UUID.randomUUID()}.${type.extension}")
+        var saved = false
+        try {
+            val size = context.contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyLimitedTo(output, 100L * 1024 * 1024) }
+            } ?: return null
+            if (!target.hasDocumentHeader(type)) return null
+            saved = true
+            JournalFile(name, target.absolutePath, type.mime, size)
+        } finally {
+            if (!saved) target.delete()
+        }
     }.getOrNull()
 
     private fun displayName(context: Context, uri: Uri): String? {
