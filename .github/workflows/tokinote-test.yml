@@ -46,7 +46,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.TOKINOTE_TEST_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEY_PASSWORD }}
         run: |
-          : "${TEST_KEYSTORE_BASE64:?Existing TokiNoteTest signing key is not configured}"
+          : "${TEST_KEYSTORE_BASE64:?Dedicated TokiNoteTest signing key is not configured}"
           : "${KEYSTORE_PASSWORD:?Missing test signing password}"
           : "${KEY_ALIAS:?Missing test signing alias}"
           : "${KEY_PASSWORD:?Missing test signing key password}"
@@ -62,9 +62,9 @@ jobs:
       - name: Build branch preview
         if: steps.version.outputs.publish == 'false'
         run: |
-          bash ./gradlew :app:assembleDebug --no-daemon
+          bash ./gradlew :app:assembleRelease -PunsignedTestCandidate=true --no-daemon
           mkdir dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/TokiNoteTest-preview.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/TokiNoteTest-unsigned-candidate.apk
       - name: Build and check signed test APK
         if: steps.version.outputs.publish == 'true'
         shell: bash
@@ -73,8 +73,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.TOKINOTE_TEST_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.TOKINOTE_TEST_KEY_PASSWORD }}
-          # Certificate independently measured from the publicly released test-261201 APK.
-          TEST_CERT_SHA256: "48e8f433f84974f035d4d01cb344541b89ab7fa163875b6b69116edbcdbf3232"
+          # Dedicated Test.1 certificate; the old development Test signing identity is separate.
+          TEST_CERT_SHA256: "f9528c59ad8d2d4937888bdec6c1535f162fa737f4bb4b8a0d779f71b983d813"
         run: |
           : "${TEST_KEYSTORE_BASE64:?Configure the dedicated TokiNoteTest signing key}"
           : "${KEYSTORE_PASSWORD:?Missing test signing password}"
@@ -88,7 +88,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
-          grep -F "package: name='com.tokinote.test' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.tokinote.test.next' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/apk-badging.txt"
           grep -Fx "application-label:'TokiNoteTest'" "$RUNNER_TEMP/apk-badging.txt"
           digest="$("$tools/apksigner" verify --print-certs "$apk" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')"
           [[ -n "$digest" && "${digest,,}" == "${TEST_CERT_SHA256,,}" ]]

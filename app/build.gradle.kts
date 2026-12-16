@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "Test.1"
 val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 261202
+val unsignedTestCandidate = providers.gradleProperty("unsignedTestCandidate").orNull == "true"
 val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")
 val compileSdkVersion: Int = System.getenv("COMPILE_SDK")?.toIntOrNull() ?: 37
 val targetSdkVersion: Int = System.getenv("TARGET_SDK")?.toIntOrNull() ?: compileSdkVersion
@@ -16,7 +17,7 @@ android {
     compileSdk = compileSdkVersion
 
     defaultConfig {
-        applicationId = "com.tokinote.test"
+        applicationId = "com.tokinote.test.next"
         manifestPlaceholders["tokiNoteLabel"] = "@string/app_name"
         minSdk = 31
         targetSdk = targetSdkVersion
@@ -47,7 +48,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = if (unsignedTestCandidate) null else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
