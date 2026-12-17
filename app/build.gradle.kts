@@ -1,8 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "Test.1"
-val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 261202
-val unsignedTestCandidate = providers.gradleProperty("unsignedTestCandidate").orNull == "true"
+val releaseVersionName: String = System.getenv("VERSION_NAME") ?: "0.4.0-beta1"
+val releaseVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 30
 val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")
 val compileSdkVersion: Int = System.getenv("COMPILE_SDK")?.toIntOrNull() ?: 37
 val targetSdkVersion: Int = System.getenv("TARGET_SDK")?.toIntOrNull() ?: compileSdkVersion
@@ -17,7 +16,7 @@ android {
     compileSdk = compileSdkVersion
 
     defaultConfig {
-        applicationId = "com.tokinote.test.next"
+        applicationId = "com.tokinote.app"
         manifestPlaceholders["tokiNoteLabel"] = "@string/app_name"
         minSdk = 31
         targetSdk = targetSdkVersion
@@ -39,7 +38,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
-            manifestPlaceholders["tokiNoteLabel"] = "TokiNoteTest Preview"
+            manifestPlaceholders["tokiNoteLabel"] = "TokiNote Preview"
         }
         release {
             isMinifyEnabled = true
@@ -48,7 +47,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (unsignedTestCandidate) null else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
