@@ -68,9 +68,15 @@ object UpdateChecker {
         val version = tag.removePrefix("v").removePrefix("V")
         return when (track) {
             Track.Stable -> if (stableVersion.matches(version)) "TokiNote-$version.apk" else null
-            Track.Test -> if (testVersion.matches(tag)) "TokiNoteTest-$tag.apk" else null
+            Track.Test -> if (testVersion.matches(tag)) "TokiNote$tag.apk" else null
             Track.Unsupported -> null
         }
+    }
+
+    internal fun matchesApkName(name: String, tag: String, track: Track): Boolean {
+        val expected = expectedApkName(tag, track) ?: return false
+        return name.equals(expected, ignoreCase = true) ||
+            (track == Track.Test && name.equals("TokiNoteTest-$tag.apk", ignoreCase = true))
     }
 
     /**
@@ -176,14 +182,14 @@ object UpdateChecker {
 
     private fun org.json.JSONObject.toReleaseInfo(track: Track): ReleaseInfo? {
         val tag = optString("tag_name")
-        val expected = expectedApkName(tag, track) ?: return null
+        if (expectedApkName(tag, track) == null) return null
         var apkUrl: String? = null
         val assets = optJSONArray("assets")
         if (assets != null) {
             for (index in 0 until assets.length()) {
                 val asset = assets.optJSONObject(index) ?: continue
                 val name = asset.optString("name")
-                if (name.equals(expected, ignoreCase = true) && asset.optString("state") == "uploaded") {
+                if (matchesApkName(name, tag, track) && asset.optString("state") == "uploaded") {
                     apkUrl = asset.optString("browser_download_url")
                     break
                 }

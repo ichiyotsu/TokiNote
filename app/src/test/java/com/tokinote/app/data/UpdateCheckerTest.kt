@@ -59,7 +59,10 @@ class UpdateCheckerTest {
     @Test
     fun `android asset names must match the selected track`() {
         assertEquals("TokiNote-0.3.9.apk", UpdateChecker.expectedApkName("v0.3.9", UpdateChecker.Track.Stable))
-        assertEquals("TokiNoteTest-Test.2.apk", UpdateChecker.expectedApkName("Test.2", UpdateChecker.Track.Test))
+        assertEquals("TokiNoteTest.3.apk", UpdateChecker.expectedApkName("Test.3", UpdateChecker.Track.Test))
+        assertTrue(UpdateChecker.matchesApkName("TokiNoteTest.3.apk", "Test.3", UpdateChecker.Track.Test))
+        assertTrue(UpdateChecker.matchesApkName("TokiNoteTest-Test.2.apk", "Test.2", UpdateChecker.Track.Test))
+        assertFalse(UpdateChecker.matchesApkName("TokiNoteTest.2.apk", "Test.3", UpdateChecker.Track.Test))
         assertNull(UpdateChecker.expectedApkName("Test.2", UpdateChecker.Track.Stable))
         assertNull(UpdateChecker.expectedApkName("0.3.9", UpdateChecker.Track.Test))
         assertNull(UpdateChecker.expectedApkName("0.3.9-beta.1", UpdateChecker.Track.Stable))
