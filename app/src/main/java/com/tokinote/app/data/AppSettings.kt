@@ -51,7 +51,6 @@ data class AppSettings(
     /** 减弱动效：关闭页面转场、按压回弹等动画。 */
     val reduceMotion: Boolean = false,
     /** release 或 beta：决定检查更新时拉取的通道。 */
-    val updateChannel: String = "release",
     /** 个人资料：头像 emoji、用户 ID、名称、邮箱与相册头像路径。 */
     val userId: String = "tokinote",
     val avatarEmoji: String = "🌿",

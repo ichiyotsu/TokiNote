@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoteDestinationsTest {
-    @Test fun groupsStatisticsAndSettingsAreBottomBarDestinations() {
-        listOf(Dest.Groups, Dest.Calendar, Dest.Settings).forEach { page ->
+    @Test fun remainingBottomBarDestinationsAreTopLevel() {
+        listOf(Dest.Notes, Dest.Focus, Dest.Settings).forEach { page ->
             assertTrue(page.isTopLevel())
             assertEquals(0, page.depth())
             assertEquals(page, decodeDest(page.encode()))
@@ -16,7 +16,8 @@ class NoteDestinationsTest {
     }
 
     @Test fun groupContentAndSettingDetailsRoundTripAsSecondLevelPages() {
-        listOf(Dest.GroupNotes("group-a"), Dest.SettingsDetail(SettingsPage.Data)).forEach { page ->
+        listOf(Dest.GroupNotes("group-a"), Dest.SettingsDetail(SettingsPage.Data),
+            Dest.SettingsDetail(SettingsPage.Groups), Dest.SettingsDetail(SettingsPage.Statistics)).forEach { page ->
             assertFalse(page.isTopLevel())
             assertEquals(1, page.depth())
             assertEquals(page, decodeDest(page.encode()))
@@ -27,7 +28,8 @@ class NoteDestinationsTest {
 
     @Test fun previousPhotoAndStatisticsRoutesCanStillBeRestored() {
         assertEquals(Dest.Album, decodeDest("album"))
-        assertEquals(Dest.Calendar, decodeDest("calendar"))
+        assertEquals(Dest.SettingsDetail(SettingsPage.Statistics), decodeDest("calendar"))
+        assertEquals(Dest.SettingsDetail(SettingsPage.Groups), decodeDest("groups"))
         assertEquals(Dest.MediaViewer("note-a", 2), decodeDest("media:note-a:2"))
     }
 }

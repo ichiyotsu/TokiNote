@@ -33,6 +33,17 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +74,7 @@ import com.tokinote.app.data.Note
 import com.tokinote.app.data.NoteGroup
 import com.tokinote.app.ui.pressScale
 import com.tokinote.app.ui.theme.LocalHazeState
+import com.tokinote.app.ui.theme.TokiScrollChipBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
@@ -95,6 +107,7 @@ fun TimelineScreen(
 ) {
     var showingAlbum by rememberSaveable(groupId, initiallyShowingAlbum) { mutableStateOf(groupId == null && initiallyShowingAlbum) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var viewMode by rememberSaveable { mutableStateOf(HomeViewMode.List) }
     var selectedFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var folderSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -109,26 +122,8 @@ fun TimelineScreen(
     val groupNotes = remember(activeNotes, groupId, selectedGroup) {
         if (groupId == null) activeNotes else activeNotes.filter { it.id in selectedGroup?.noteIds.orEmpty() }
     }
-    val searchedNotes = remember(groupNotes, query) {
-        if (query.isBlank()) {
-            groupNotes
-        } else {
-            groupNotes.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.body.contains(query, ignoreCase = true)
-            }
-        }
-    }
-    val allPhotos = remember(activeNotes, query) {
-        val matching = if (query.isBlank()) {
-            activeNotes
-        } else {
-            activeNotes.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.body.contains(query, ignoreCase = true)
-            }
-        }
-        matching.flatMap { note ->
+    val allPhotos = remember(activeNotes) {
+        activeNotes.flatMap { note ->
             note.media.mapIndexed { index, path ->
                 AlbumPhoto(
                     noteId = note.id,
@@ -174,14 +169,13 @@ fun TimelineScreen(
         ) {
             if (!showingAlbum) {
                 NoteFeed(
-                    notes = searchedNotes,
+                    notes = groupNotes,
                     labels = labels,
                     showTime = settings.showTime,
                     viewMode = viewMode,
                     contentPadding = contentPadding,
                     topInset = headerInset,
                     listTitle = when {
-                        query.isNotBlank() -> stringResource(R.string.search_results)
                         selectedGroup != null -> selectedGroup.name
                         else -> stringResource(R.string.drawer_all_notes)
                     },
@@ -222,8 +216,7 @@ fun TimelineScreen(
             CompositionLocalProvider(LocalHazeState provides hazeState) {
                 Column {
                     TopSearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
+                        onOpenSearch = { searchOpen = true },
                         viewMode = viewMode,
                         onToggleView = {
                             viewMode = if (viewMode == HomeViewMode.List) HomeViewMode.Grid else HomeViewMode.List
@@ -235,11 +228,21 @@ fun TimelineScreen(
                     )
                     if (groupId == null) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            FilterChip(!showingAlbum, { showingAlbum = false }, { Text(stringResource(R.string.nav_notes)) })
-                            FilterChip(showingAlbum, { showingAlbum = true }, { Text(stringResource(R.string.nav_album)) })
+                            HomeModeCapsule(
+                                label = stringResource(R.string.nav_notes),
+                                icon = Icons.Rounded.StickyNote2,
+                                selected = !showingAlbum,
+                                onClick = { showingAlbum = false },
+                            )
+                            HomeModeCapsule(
+                                label = stringResource(R.string.nav_album),
+                                icon = Icons.Rounded.Collections,
+                                selected = showingAlbum,
+                                onClick = { showingAlbum = true },
+                            )
                         }
                     }
                     if (showingAlbum) {
@@ -270,6 +273,37 @@ fun TimelineScreen(
                 }
             }
         }
+        if (searchOpen) {
+            val emptyTitle = stringResource(R.string.note_search_untitled)
+            val clean = query.trim()
+            val results = remember(clean, groupNotes, visiblePhotos, showingAlbum, emptyTitle) {
+                if (clean.isBlank()) emptyList()
+                else if (showingAlbum) {
+                    val matchingNotes = groupNotes.asSequence().filter {
+                        it.title.contains(clean, ignoreCase = true) || it.body.contains(clean, ignoreCase = true)
+                    }.map { it.id }.toSet()
+                    visiblePhotos.filter { it.noteId in matchingNotes }.map { photo ->
+                        TimelineSearchResult(
+                            "${photo.noteId}:${photo.index}", photo.noteTitle.ifBlank { emptyTitle },
+                            photo.path.substringAfterLast('/'),
+                        ) { onOpenMedia(photo.noteId, photo.index) }
+                    }
+                } else {
+                    groupNotes.filter {
+                        it.title.contains(clean, ignoreCase = true) || it.body.contains(clean, ignoreCase = true)
+                    }.map { note ->
+                        TimelineSearchResult(note.id, note.title.ifBlank { emptyTitle }, note.body) {
+                            onOpenNote(note.id)
+                        }
+                    }
+                }
+            }
+            TimelineSearchOverlay(
+                query, results, hazeState, onQueryChange = { query = it },
+                onClose = { searchOpen = false; query = "" },
+            )
+        }
+
     }
 
     if (folderSheetOpen) {
@@ -609,5 +643,31 @@ private fun EmptyHint(text: String) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+
+/** Match the adjacent frosted filter/count capsules in the TokiFonts toolbar. */
+@Composable
+private fun HomeModeCapsule(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
+    val tint = if (selected) colors.primary else colors.onSurfaceVariant
+    Box(
+        modifier = Modifier.heightIn(min = 44.dp).clip(CircleShape)
+            .selectable(selected = selected, interactionSource = interaction, indication = ripple(),
+                role = Role.Tab, onClick = onClick)
+            .pressScale(interaction),
+        contentAlignment = Alignment.Center,
+    ) {
+        TokiScrollChipBackdrop(shape = CircleShape, modifier = Modifier.matchParentSize())
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+        }
     }
 }

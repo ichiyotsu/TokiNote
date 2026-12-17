@@ -4,13 +4,11 @@ package com.tokinote.app.ui
 sealed interface Dest {
     data object Notes : Dest
     data object Album : Dest
-    data object Groups : Dest
     data class GroupNotes(val groupId: String) : Dest
     data object Focus : Dest
     data object Settings : Dest
     data class Editor(val noteId: String) : Dest
     data class SettingsDetail(val page: SettingsPage) : Dest
-    data object Calendar : Dest
     data object FocusSummary : Dest
     data object Timer : Dest
     data object Archive : Dest
@@ -22,12 +20,14 @@ enum class SettingsPage {
     Appearance,
     Components,
     Data,
+    Groups,
+    Statistics,
     About,
 }
 
 /** 一级栏目都保留底栏；旧相册目标仍可从已保存的导航恢复。 */
 fun Dest.isTopLevel(): Boolean = when (this) {
-    Dest.Notes, Dest.Album, Dest.Focus, Dest.Groups, Dest.Calendar, Dest.Settings -> true
+    Dest.Notes, Dest.Album, Dest.Focus, Dest.Settings -> true
     else -> false
 }
 
@@ -37,13 +37,11 @@ fun Dest.depth(): Int = if (isTopLevel()) 0 else 1
 fun Dest.encode(): String = when (this) {
     Dest.Notes -> "notes"
     Dest.Album -> "album"
-    Dest.Groups -> "groups"
     is Dest.GroupNotes -> "group:$groupId"
     Dest.Focus -> "focus"
     Dest.Settings -> "settings"
     is Dest.Editor -> "editor:$noteId"
     is Dest.SettingsDetail -> "settings:${page.name}"
-    Dest.Calendar -> "calendar"
     Dest.FocusSummary -> "focus-summary"
     Dest.Timer -> "timer"
     Dest.Archive -> "archive"
@@ -54,11 +52,11 @@ fun Dest.encode(): String = when (this) {
 fun decodeDest(value: String): Dest? = when {
     value == "notes" -> Dest.Notes
     value == "album" -> Dest.Album
-    value == "groups" -> Dest.Groups
+    value == "groups" -> Dest.SettingsDetail(SettingsPage.Groups)
     value.startsWith("group:") -> value.removePrefix("group:").takeIf { it.isNotEmpty() }?.let(Dest::GroupNotes)
     value == "focus" -> Dest.Focus
     value == "settings" -> Dest.Settings
-    value == "calendar" -> Dest.Calendar
+    value == "calendar" -> Dest.SettingsDetail(SettingsPage.Statistics)
     value == "focus-summary" -> Dest.FocusSummary
     value == "timer" -> Dest.Timer
     value == "archive" -> Dest.Archive

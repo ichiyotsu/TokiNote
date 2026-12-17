@@ -50,12 +50,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 每次进入应用时检查 GitHub 上的 Android 正式版（或用户选中的 Beta 通道）。
+ * 每次进入应用时检查 GitHub 上的 当前安装版本对应的 Android 更新。
  * 断网或请求失败时不提示。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpdateAnnouncementHost(channel: String) {
+fun UpdateAnnouncementHost() {
     val context = LocalContext.current
     // Deliberately independent of the dialog composition: "下次一定" downloads
     // in the background after the sheet is dismissed.
@@ -67,13 +67,10 @@ fun UpdateAnnouncementHost(channel: String) {
 
     LaunchedEffect(Unit) {
         val current = currentVersion(context)
-        // 测试版守卫：Test 构建的 versionName 是纯 6 位数字（如
-        // 261201），不做自动更新检查、不弹更新公告。正式版核心
-        // 版本（如 0.3.9）本就低于 261201 不会误报，这里是双保险；
-        // 手动检查入口仍在设置 About 页，不受影响。
-        if (isTestBuildVersion(current)) return@LaunchedEffect
+        val track = UpdateChecker.trackFor(context.packageName)
+        if (track == UpdateChecker.Track.Unsupported) return@LaunchedEffect
         val latest = withContext(Dispatchers.IO) {
-            runCatching { UpdateChecker.latest(channel, context.packageName.startsWith("com.tokinote.test")) }.getOrNull()
+            runCatching { UpdateChecker.latest(track) }.getOrNull()
         }
         if (latest != null && UpdateChecker.isNewer(latest.version, current)) {
             info = latest
@@ -212,10 +209,6 @@ fun UpdateAnnouncementHost(channel: String) {
         }
     }
 }
-
-/** 纯 6 位数字 versionName（如 261201）即 Test 构建。 */
-private fun isTestBuildVersion(versionName: String): Boolean =
-    versionName.length == 6 && versionName.all { it.isDigit() }
 
 private fun currentVersion(context: android.content.Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName

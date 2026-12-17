@@ -30,62 +30,46 @@ object UpdateChecker {
     /** 正式版：0.1.0 / v0.1.0。 */
     private val stableVersion = Regex("""^\d+(\.\d+)*$""")
 
-    /** 测试版：0.1.1-b1。N 是整数。 */
-    private val betaVersion = Regex("""^\d+(\.\d+)*-b\d+$""", RegexOption.IGNORE_CASE)
+    private val testVersion = Regex("""^Test\.([1-9][0-9]{0,5})$""")
 
-    /** 已发布 tag 仍是 0.3.7-beta.4 这种写法，继续认，比较时与 -bN 同一套序号。 */
-    private val legacyBetaVersion = Regex("""^\d+(\.\d+)*-beta(\.\d+)?$""", RegexOption.IGNORE_CASE)
+    enum class Track { Stable, Test, Unsupported }
 
-    /**
-     * 最新版本：
-     * - release 只看正式版；
-     * - beta 同时看 beta 和正式版，选择版本号更高的一个；
-     *   beta 可能领先正式版多个版本。
-     */
-    fun latest(channel: String = "release", testBuild: Boolean = false): ReleaseInfo? {
-        // Test builds are installed alongside stable and must never offer a stable APK.
-        if (testBuild) return null
+    fun trackFor(packageName: String): Track = when (packageName) {
+        "com.tokinote.app" -> Track.Stable
+        "com.tokinote.test.next" -> Track.Test
+        else -> Track.Unsupported
+    }
+
+    fun latest(track: Track): ReleaseInfo? {
+        if (track == Track.Unsupported) return null
         val array = JSONArray(httpGet(RELEASES_URL))
         val releases = buildList {
             for (index in 0 until array.length()) {
                 val json = array.optJSONObject(index) ?: continue
                 if (json.optBoolean("draft", false)) continue
-                json.toReleaseInfo()?.let { add(it) }
+                json.toReleaseInfo(track)?.let { add(it) }
             }
         }
-        return pickLatest(releases, channel)
+        return pickLatest(releases, track)
     }
 
-    /** 从已拉取的 release 列表中挑选当前通道应展示的版本。 */
-    internal fun pickLatest(releases: List<ReleaseInfo>, channel: String): ReleaseInfo? {
-        var stable: ReleaseInfo? = null
-        var beta: ReleaseInfo? = null
-        releases.forEach { info ->
-            if (info.apkUrl.isNullOrBlank()) return@forEach
-            val version = info.version.trim().removePrefix("v").removePrefix("V")
-            when {
-                stableVersion.matches(version) -> {
-                    if (stable == null || isNewer(info.version, stable!!.version)) stable = info
-                }
-
-                isBetaVersion(version) -> {
-                    if (beta == null || isNewer(info.version, beta!!.version)) beta = info
-                }
+    internal fun pickLatest(releases: List<ReleaseInfo>, track: Track): ReleaseInfo? =
+        releases.filter { info ->
+            !info.apkUrl.isNullOrBlank() && when (track) {
+                Track.Stable -> !info.isPrerelease && stableVersion.matches(info.version)
+                Track.Test -> info.isPrerelease && testVersion.matches(info.tag)
+                Track.Unsupported -> false
             }
+        }.reduceOrNull { best, next ->
+            if (isNewer(next.version, best.version)) next else best
         }
-        if (!channel.equals("beta", ignoreCase = true)) return stable
-        val stableInfo = stable ?: return beta
-        val betaInfo = beta ?: return stableInfo
-        return if (isNewer(betaInfo.version, stableInfo.version)) betaInfo else stableInfo
-    }
 
-    /** 通道匹配规则，单独提出来便于测试。beta 通道也允许正式版。 */
-    internal fun matchesChannel(info: ReleaseInfo, channel: String): Boolean {
-        val version = info.version.trim().removePrefix("v").removePrefix("V")
-        return if (channel.equals("beta", ignoreCase = true)) {
-            isBetaVersion(version) || stableVersion.matches(version)
-        } else {
-            stableVersion.matches(version)
+    internal fun expectedApkName(tag: String, track: Track): String? {
+        val version = tag.removePrefix("v").removePrefix("V")
+        return when (track) {
+            Track.Stable -> if (stableVersion.matches(version)) "TokiNote-$version.apk" else null
+            Track.Test -> if (testVersion.matches(tag)) "TokiNoteTest-$tag.apk" else null
+            Track.Unsupported -> null
         }
     }
 
@@ -96,15 +80,17 @@ object UpdateChecker {
      * 更高的核心版本即使是测试版也更新：0.1.0 < 0.1.1-b1。
      */
     fun isNewer(remote: String, current: String): Boolean {
+        val remoteTest = testVersion.matchEntire(remote)?.groupValues?.get(1)?.toInt()
+        val currentTest = testVersion.matchEntire(current)?.groupValues?.get(1)?.toInt()
+        if (remoteTest != null || currentTest != null) {
+            return remoteTest != null && currentTest != null && remoteTest > currentTest
+        }
         val r = ParsedVersion.parse(remote)
         val c = ParsedVersion.parse(current)
         val core = compareCore(r.core, c.core)
         if (core != 0) return core > 0
         return comparePre(r.pre, c.pre) > 0
     }
-
-    private fun isBetaVersion(version: String): Boolean =
-        betaVersion.matches(version) || legacyBetaVersion.matches(version)
 
     private fun compareCore(a: List<Int>, b: List<Int>): Int {
         for (index in 0 until maxOf(a.size, b.size)) {
@@ -188,21 +174,22 @@ object UpdateChecker {
         }
     }
 
-    private fun org.json.JSONObject.toReleaseInfo(): ReleaseInfo? {
+    private fun org.json.JSONObject.toReleaseInfo(track: Track): ReleaseInfo? {
+        val tag = optString("tag_name")
+        val expected = expectedApkName(tag, track) ?: return null
         var apkUrl: String? = null
         val assets = optJSONArray("assets")
         if (assets != null) {
             for (index in 0 until assets.length()) {
                 val asset = assets.optJSONObject(index) ?: continue
                 val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
+                if (name.equals(expected, ignoreCase = true) && asset.optString("state") == "uploaded") {
                     apkUrl = asset.optString("browser_download_url")
                     break
                 }
             }
         }
         if (apkUrl.isNullOrBlank()) return null
-        val tag = optString("tag_name")
         val version = tag.removePrefix("v").removePrefix("V")
         return ReleaseInfo(
             tag = tag,
@@ -210,7 +197,7 @@ object UpdateChecker {
             notes = optString("body"),
             apkUrl = apkUrl,
             pageUrl = optString("html_url"),
-            isPrerelease = optBoolean("prerelease", false) || isBetaVersion(version),
+            isPrerelease = optBoolean("prerelease", false),
         )
     }
 

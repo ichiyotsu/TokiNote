@@ -2,6 +2,7 @@ package com.tokinote.app.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -32,6 +33,17 @@ object ApkInstaller {
     }
 
     fun install(context: Context, file: File): Boolean = runCatching {
+        // Do not hand a different package, downgrade, or different signer to the installer.
+        val manager = context.packageManager
+        val installed = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val candidate = manager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: return false
+        if (candidate.packageName != context.packageName ||
+            candidate.longVersionCode <= installed.longVersionCode
+        ) return false
+        val currentSigners = installed.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+        val candidateSigners = candidate.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+        if (currentSigners.isEmpty() || candidateSigners != currentSigners) return false
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")

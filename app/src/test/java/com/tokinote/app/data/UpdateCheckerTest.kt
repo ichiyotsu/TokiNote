@@ -1,5 +1,7 @@
 package com.tokinote.app.data
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,81 +29,40 @@ class UpdateCheckerTest {
     }
 
     @Test
-    fun `release channel only accepts standard versions`() {
-        assertTrue(UpdateChecker.matchesChannel(release("0.2.7"), "release"))
-        assertTrue(UpdateChecker.matchesChannel(release("v0.2.8"), "release"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.2.9-beta"), "release"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.2.9-beta.1"), "release"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.2.9-rc1"), "release"))
+    fun `only the installed application id selects an update track`() {
+        assertEquals(UpdateChecker.Track.Stable, UpdateChecker.trackFor("com.tokinote.app"))
+        assertEquals(UpdateChecker.Track.Test, UpdateChecker.trackFor("com.tokinote.test.next"))
+        assertEquals(UpdateChecker.Track.Unsupported, UpdateChecker.trackFor("com.tokinote.test.next.preview"))
+        assertEquals(UpdateChecker.Track.Unsupported, UpdateChecker.trackFor("com.tokinote.test"))
     }
 
     @Test
-    fun `beta channel accepts beta and stable versions`() {
-        assertTrue(UpdateChecker.matchesChannel(release("0.2.9-beta"), "beta"))
-        assertTrue(UpdateChecker.matchesChannel(release("v0.2.9-BETA.2"), "beta"))
-        assertTrue(UpdateChecker.matchesChannel(release("0.3.6"), "beta"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.2.9-rc1"), "beta"))
+    fun `stable excludes tests and prereleases and ignores missing apk`() {
+        val releases = listOf(release("0.3.9"), release("0.4.0", true), release("0.4.1-beta.1", true),
+            release("0.4.2").copy(apkUrl = null), release("Test.10", true))
+        assertEquals("0.3.9", UpdateChecker.pickLatest(releases, UpdateChecker.Track.Stable)?.tag)
+        assertNull(UpdateChecker.pickLatest(releases, UpdateChecker.Track.Unsupported))
     }
 
     @Test
-    fun `beta channel picks the highest beta or stable`() {
-        val stable = UpdateChecker.pickLatest(
-            listOf(release("0.3.5-beta"), release("0.3.6")),
-            "beta",
-        )
-        assertTrue(stable?.version == "0.3.6")
-
-        val sameCore = UpdateChecker.pickLatest(
-            listOf(release("0.3.5-beta"), release("0.3.5")),
-            "beta",
-        )
-        assertTrue(sameCore?.version == "0.3.5")
-
-        val betaAhead = UpdateChecker.pickLatest(
-            listOf(release("0.3.8-beta"), release("0.3.7")),
-            "beta",
-        )
-        assertTrue(betaAhead?.version == "0.3.8-beta")
-
-        val releaseOnly = UpdateChecker.pickLatest(
-            listOf(release("0.3.6"), release("0.3.7-beta")),
-            "release",
-        )
-        assertTrue(releaseOnly?.version == "0.3.6")
-
-        val installedOnBeta = UpdateChecker.pickLatest(
-            listOf(release("0.3.6"), release("0.3.7-beta.4"), release("windows-1.0.0"), release("ios-1.0.0")),
-            "beta",
-        )
-        assertTrue(installedOnBeta?.version == "0.3.7-beta.4")
-        assertTrue(UpdateChecker.isNewer("0.3.7-beta.4", "0.3.6"))
-        assertFalse(UpdateChecker.isNewer("0.3.6", "0.3.7-beta.4"))
+    fun `test only accepts published Test tags and orders them numerically`() {
+        val releases = listOf(release("0.3.9"), release("Test.2", true), release("Test.10", true),
+            release("Test.20"), release("test-261201", true), release("Test.11", true).copy(apkUrl = null))
+        assertEquals("Test.10", UpdateChecker.pickLatest(releases, UpdateChecker.Track.Test)?.tag)
+        assertTrue(UpdateChecker.isNewer("Test.10", "Test.2"))
+        assertFalse(UpdateChecker.isNewer("Test.2", "Test.10"))
+        assertFalse(UpdateChecker.isNewer("Test.10", "Test.10"))
+        assertFalse(UpdateChecker.isNewer("0.4.1", "Test.2"))
+        assertFalse(UpdateChecker.isNewer("Test.2", "0.4.1"))
     }
 
     @Test
-    fun `0_3_7 is newer than 0_3_6 and releases without an apk are ignored`() {
-        assertTrue(UpdateChecker.isNewer("0.3.7", "0.3.6"))
-        assertFalse(UpdateChecker.isNewer("0.3.6", "0.3.7"))
-        assertFalse(UpdateChecker.isNewer("0.3.7", "0.3.7"))
-        assertTrue(UpdateChecker.isNewer("0.3.7", "0.3.7-beta.4"))
-
-        val latest = UpdateChecker.pickLatest(
-            listOf(
-                release("0.3.6"),
-                release("0.3.7-beta.4"),
-                releaseWithoutApk("0.3.8"),
-                release("0.3.7"),
-            ),
-            "release",
-        )
-        assertTrue(latest?.tag == "0.3.7")
-        assertTrue(latest?.version == "0.3.7")
-
-        val onlyZip = UpdateChecker.pickLatest(
-            listOf(releaseWithoutApk("0.3.7"), release("0.3.6")),
-            "release",
-        )
-        assertTrue(onlyZip?.version == "0.3.6")
+    fun `android asset names must match the selected track`() {
+        assertEquals("TokiNote-0.3.9.apk", UpdateChecker.expectedApkName("v0.3.9", UpdateChecker.Track.Stable))
+        assertEquals("TokiNoteTest-Test.2.apk", UpdateChecker.expectedApkName("Test.2", UpdateChecker.Track.Test))
+        assertNull(UpdateChecker.expectedApkName("Test.2", UpdateChecker.Track.Stable))
+        assertNull(UpdateChecker.expectedApkName("0.3.9", UpdateChecker.Track.Test))
+        assertNull(UpdateChecker.expectedApkName("0.3.9-beta.1", UpdateChecker.Track.Stable))
     }
 
     @Test
@@ -116,46 +77,13 @@ class UpdateCheckerTest {
         assertFalse(UpdateChecker.isNewer("0.3.7-beta.4", "0.3.7-b4"))
     }
 
-    @Test
-    fun `channels accept bN and already published beta tags`() {
-        assertTrue(UpdateChecker.matchesChannel(release("0.1.1"), "release"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.1.1-b1"), "release"))
-        assertFalse(UpdateChecker.matchesChannel(release("0.3.7-beta.4"), "release"))
-        assertTrue(UpdateChecker.matchesChannel(release("v0.1.1-b1"), "beta"))
-        assertTrue(UpdateChecker.matchesChannel(release("0.1.1-b10"), "beta"))
-        assertTrue(UpdateChecker.matchesChannel(release("0.3.7-beta.4"), "beta"))
-        assertTrue(UpdateChecker.matchesChannel(release("0.1.1"), "beta"))
-    }
-
-    @Test
-    fun `beta channel follows release order through bN`() {
-        val stableWins = UpdateChecker.pickLatest(
-            listOf(release("0.1.1-b2"), release("0.1.1"), release("0.1.0")),
-            "beta",
-        )
-        assertTrue(stableWins?.version == "0.1.1")
-
-        val betaAhead = UpdateChecker.pickLatest(
-            listOf(release("0.1.1-b1"), release("0.1.0")),
-            "beta",
-        )
-        assertTrue(betaAhead?.version == "0.1.1-b1")
-
-        val releaseOnly = UpdateChecker.pickLatest(
-            listOf(release("0.1.1-b1"), release("0.1.0")),
-            "release",
-        )
-        assertTrue(releaseOnly?.version == "0.1.0")
-    }
-
-    private fun release(version: String): ReleaseInfo = ReleaseInfo(
+    private fun release(version: String, prerelease: Boolean = false): ReleaseInfo = ReleaseInfo(
         tag = version,
         version = version.removePrefix("v"),
         notes = "",
         apkUrl = "https://example.com/${version.removePrefix("v")}.apk",
         pageUrl = "",
+        isPrerelease = prerelease,
     )
 
-    private fun releaseWithoutApk(version: String): ReleaseInfo =
-        release(version).copy(apkUrl = null)
 }

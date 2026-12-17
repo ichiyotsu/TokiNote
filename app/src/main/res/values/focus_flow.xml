@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="focus_flow_resume">继续</string>
+    <string name="focus_flow_end_title">结束当前计时？</string>
+</resources>

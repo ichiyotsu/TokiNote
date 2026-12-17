@@ -1,7 +1,5 @@
 package com.tokinote.app.ui
 
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Row
@@ -150,7 +148,12 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         saver = listSaver(
             save = { stack -> stack.map { it.encode() } },
             restore = { saved ->
-                saved.mapNotNull(::decodeDest).toMutableStateList()
+                saved.mapNotNull(::decodeDest).let { restored ->
+                    if (restored.firstOrNull().let {
+                            it == Dest.SettingsDetail(SettingsPage.Groups) || it == Dest.SettingsDetail(SettingsPage.Statistics)
+                        }
+                    ) listOf(Dest.Settings) + restored else restored
+                }.toMutableStateList()
                     .takeIf { it.isNotEmpty() }
                     ?: mutableStateListOf(Dest.Notes)
             },
@@ -161,7 +164,7 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         Dest.Timer, Dest.FocusSummary -> Dest.Focus
         Dest.Archive, Dest.Trash, is Dest.SettingsDetail -> Dest.Settings
         Dest.Album, is Dest.Editor, is Dest.MediaViewer -> Dest.Notes
-        is Dest.GroupNotes -> Dest.Groups
+        is Dest.GroupNotes -> Dest.Settings
         else -> current
     }
     LaunchedEffect(focusAvailable) {
@@ -184,8 +187,6 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         buildList {
             add(NavBarEntry(Dest.Notes, Icons.Rounded.StickyNote2, R.string.nav_notes))
             if (focusAvailable) add(NavBarEntry(Dest.Focus, Icons.Rounded.Timer, R.string.nav_focus))
-            add(NavBarEntry(Dest.Groups, Icons.Rounded.Folder, R.string.nav_groups))
-            add(NavBarEntry(Dest.Calendar, Icons.Rounded.BarChart, R.string.tab_stats))
             add(NavBarEntry(Dest.Settings, Icons.Rounded.Settings, R.string.nav_settings))
         }
     }
@@ -219,7 +220,7 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         start = safePadding.calculateStartPadding(layoutDirection),
         top = safePadding.calculateTopPadding() +
             when (dest) {
-                Dest.Focus, Dest.Groups, Dest.Calendar, Dest.Settings, is Dest.SettingsDetail -> 64.dp
+                Dest.Focus, Dest.Settings, is Dest.SettingsDetail -> 64.dp
                 else -> 0.dp
             },
         end = safePadding.calculateEndPadding(layoutDirection),
@@ -298,16 +299,6 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                         onPreviewVisibilityChange = { previewOpen = it },
                     )
 
-                    Dest.Groups -> NotebookGroupsScreen(
-                        notes = notes,
-                        groups = groups,
-                        contentPadding = padding,
-                        onOpen = { backStack.add(Dest.GroupNotes(it)) },
-                        onCreate = viewModel::createGroup,
-                        onUpdate = viewModel::updateGroup,
-                        onDelete = viewModel::deleteGroup,
-                    )
-
                     Dest.Focus -> FocusScreen(
                         state = focusState,
                         contentPadding = padding,
@@ -315,7 +306,6 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                             if (!focusState.running) requestNotificationPermission()
                             focusViewModel.toggle()
                         },
-                        onReset = focusViewModel::reset,
                         onSkip = focusViewModel::skip,
                         onOpenTimerSettings = { backStack.add(Dest.Timer) },
                         onOpenFocusStats = { backStack.add(Dest.FocusSummary) },
@@ -373,8 +363,21 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                             onClearAll = viewModel::clearAll,
                             showHeader = false,
                         )
+                        SettingsPage.Groups -> NotebookGroupsScreen(
+                            notes = notes,
+                            groups = groups,
+                            contentPadding = padding,
+                            onOpen = { backStack.add(Dest.GroupNotes(it)) },
+                            onCreate = viewModel::createGroup,
+                            onUpdate = viewModel::updateGroup,
+                            onDelete = viewModel::deleteGroup,
+                        )
+                        SettingsPage.Statistics -> CalendarScreen(
+                            notes = notes,
+                            contentPadding = padding,
+                            onOpenNote = ::openNote,
+                        )
                         SettingsPage.About -> AboutScreen(
-                            settings = settings, onUpdate = viewModel::updateSettings,
                             contentPadding = padding, onBack = ::goBack, showHeader = false,
                         )
                     }
@@ -411,12 +414,6 @@ fun TokiNoteApp(viewModel: AppViewModel) {
                             )
                         }
                     }
-
-                    Dest.Calendar -> CalendarScreen(
-                        notes = notes,
-                        contentPadding = padding,
-                        onOpenNote = ::openNote,
-                    )
 
                     Dest.FocusSummary -> FocusSummaryScreen(
                         sessions = sessions,
@@ -473,13 +470,13 @@ fun TokiNoteApp(viewModel: AppViewModel) {
 
             val headerTitle = when (val page = current) {
                 Dest.Focus -> R.string.nav_focus
-                Dest.Groups -> R.string.nav_groups
-                Dest.Calendar -> R.string.tab_stats
                 Dest.Settings -> R.string.nav_settings
                 is Dest.SettingsDetail -> when (page.page) {
                     SettingsPage.Appearance -> R.string.settings_appearance
                     SettingsPage.Components -> R.string.settings_components
                     SettingsPage.Data -> R.string.settings_data
+                    SettingsPage.Groups -> R.string.nav_groups
+                    SettingsPage.Statistics -> R.string.tab_stats
                     SettingsPage.About -> R.string.settings_about
                 }
                 else -> null
@@ -552,5 +549,5 @@ fun TokiNoteApp(viewModel: AppViewModel) {
         }
     }
 
-    UpdateAnnouncementHost(channel = settings.updateChannel)
+    UpdateAnnouncementHost()
 }

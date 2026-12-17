@@ -9,7 +9,6 @@
     <string name="groups_empty">还没有分组，可以把相关笔记收在一起。</string>
     <string name="group_notes_count">%1$d 条笔记</string>
     <string name="settings_font">界面字体</string>
-    <string name="update_channel_picker">更新通道</string>
     <string name="nav_settings">设置</string>
     <string name="note_untitled">无标题</string>
     <string name="body_size">正文字号</string>
@@ -341,6 +340,7 @@
     <string name="component_delete_failed">删除组件失败</string>
     <string name="component_local_only">组件安装在本机；删除后需要重新下载。</string>
     <string name="about_test_build_sub">测试版 · 不参与正式版更新检查</string>
-    <string name="about_test_build_no_check">测试版不检查正式版更新</string>
     <string name="editor_pick_time">选择时间</string>
+    <string name="settings_note_groups_sub">管理分组和分组内的笔记</string>
+    <string name="settings_note_statistics_sub">查看笔记统计和日历</string>
 </resources>

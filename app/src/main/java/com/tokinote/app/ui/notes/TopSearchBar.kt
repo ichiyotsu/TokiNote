@@ -1,5 +1,33 @@
 package com.tokinote.app.ui.notes
 
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import com.tokinote.app.ui.theme.tokiSheetGlass
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,7 +56,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
 import com.tokinote.app.ui.components.AvatarButton
 import com.tokinote.app.ui.components.TokiLongPressLabel
@@ -40,8 +67,7 @@ enum class HomeViewMode { List, Grid }
 /** Notes/album search, with optional back navigation for a group and a My profile entry. */
 @Composable
 fun TopSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     viewMode: HomeViewMode,
     onToggleView: () -> Unit,
     avatarEmoji: String,
@@ -84,44 +110,18 @@ fun TopSearchBar(
                     .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 16.sp,
+                Row(
+                    modifier = Modifier.weight(1f).height(56.dp).clickable(
+                        role = Role.Button, onClick = onOpenSearch,
                     ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp),
-                    decorationBox = { inner ->
-                        if (query.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.search_tokinote),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        inner()
-                    },
-                )
-                if (query.isNotEmpty()) {
-                    SearchBarIconButton(
-                        icon = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.close_search),
-                        tooltip = stringResource(R.string.close_search),
-                        onClick = { onQueryChange("") },
-                    )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.search_tokinote),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 run {
                     SearchBarIconButton(
@@ -168,6 +168,104 @@ private fun SearchBarIconButton(
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+
+internal data class TimelineSearchResult(val key: String, val title: String, val excerpt: String, val open: () -> Unit)
+
+@Composable
+internal fun TimelineSearchOverlay(
+    query: String,
+    results: List<TimelineSearchResult>,
+    hazeState: HazeState,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    // Sample the timeline in the activity; accept keyboard insets only in the dialog.
+    Box(Modifier.fillMaxSize().tokiSheetGlass(hazeState))
+    Dialog(onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val view = LocalView.current
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window
+                ?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+        val focus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(focus) {
+            withFrameNanos { }
+            focus.requestFocus()
+            keyboard?.show()
+        }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text(stringResource(R.string.note_search_heading),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.close_search))
+                    }
+                }
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (query.isNotBlank() && results.isEmpty()) {
+                    item {
+                        Text(stringResource(R.string.note_search_empty), Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                items(results, key = { it.key }) { result ->
+                    Surface(onClick = { keyboard?.hide(); onClose(); result.open() },
+                        shape = CircleShape, modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+                            Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (result.excerpt.isNotBlank()) {
+                                Text(result.excerpt, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                BasicTextField(value = query, onValueChange = onQueryChange, singleLine = true,
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isEmpty()) Text(stringResource(R.string.search_tokinote),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            inner()
+                        }
+                    },
+                )
+                if (query.isNotEmpty()) IconButton(onClick = { onQueryChange(""); focus.requestFocus(); keyboard?.show() }) {
+                    Icon(Icons.Filled.Close, stringResource(R.string.note_search_clear))
+                }
+            }
         }
     }
 }

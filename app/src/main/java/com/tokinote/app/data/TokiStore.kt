@@ -191,7 +191,6 @@ class TokiStore(context: Context) {
                 autoStartNext = json.optBoolean("autoStartNext", true),
                 showTime = json.optBoolean("showTime", true),
                 reduceMotion = json.optBoolean("reduceMotion", false),
-                updateChannel = json.optString("updateChannel", "release"),
                 userId = json.optString("userId", "tokinote"),
                 avatarEmoji = json.optString("avatarEmoji", "🌿"),
                 userName = json.optString("userName", "ichiyo tokisaki"),
@@ -227,7 +226,6 @@ class TokiStore(context: Context) {
             put("autoStartNext", settings.autoStartNext)
             put("showTime", settings.showTime)
             put("reduceMotion", settings.reduceMotion)
-            put("updateChannel", settings.updateChannel)
             put("userId", settings.userId)
             put("avatarEmoji", settings.avatarEmoji)
             put("userName", settings.userName)
@@ -375,7 +373,6 @@ class TokiStore(context: Context) {
                 put("autoStartNext", settings.autoStartNext)
                 put("showTime", settings.showTime)
                 put("reduceMotion", settings.reduceMotion)
-                put("updateChannel", settings.updateChannel)
                 put("userId", settings.userId)
                 put("avatarEmoji", settings.avatarEmoji)
                 put("userName", settings.userName)

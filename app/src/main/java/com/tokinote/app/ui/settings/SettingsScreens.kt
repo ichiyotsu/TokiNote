@@ -5,8 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,6 +50,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -84,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -149,6 +148,8 @@ fun SettingsScreen(
         Triple(SettingsPage.Appearance, stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_sub)),
         Triple(SettingsPage.Components, stringResource(R.string.settings_components), stringResource(R.string.settings_components_sub)),
         Triple(SettingsPage.Data, stringResource(R.string.settings_data), stringResource(R.string.settings_data_sub)),
+        Triple(SettingsPage.Groups, stringResource(R.string.nav_groups), stringResource(R.string.settings_note_groups_sub)),
+        Triple(SettingsPage.Statistics, stringResource(R.string.tab_stats), stringResource(R.string.settings_note_statistics_sub)),
         Triple(SettingsPage.About, stringResource(R.string.settings_about), stringResource(R.string.settings_about_sub, appVersionName(LocalContext.current))),
     ).filter { searchActive.not() || query.isBlank() || it.second.contains(query, true) || it.third.contains(query, true) }
     Column(
@@ -260,6 +261,8 @@ private fun SettingsEntry(
         SettingsPage.Appearance -> Icons.Filled.Palette
         SettingsPage.Components -> Icons.Filled.Code
         SettingsPage.Data -> Icons.Filled.Storage
+        SettingsPage.Groups -> Icons.Filled.Folder
+        SettingsPage.Statistics -> Icons.Filled.BarChart
         SettingsPage.About -> Icons.Filled.Info
     }
     SegmentedListItem(
@@ -287,6 +290,8 @@ fun SettingsSidebar(
         Triple(SettingsPage.Appearance, stringResource(R.string.settings_appearance), Icons.Filled.Palette),
         Triple(SettingsPage.Components, stringResource(R.string.settings_components), Icons.Filled.Code),
         Triple(SettingsPage.Data, stringResource(R.string.settings_data), Icons.Filled.Storage),
+        Triple(SettingsPage.Groups, stringResource(R.string.nav_groups), Icons.Filled.Folder),
+        Triple(SettingsPage.Statistics, stringResource(R.string.tab_stats), Icons.Filled.BarChart),
         Triple(SettingsPage.About, stringResource(R.string.settings_about), Icons.Filled.Info),
     )
     Column(
@@ -1035,8 +1040,6 @@ private fun formatSize(bytes: Long): String = when {
 private fun UpdateCheckRow(
     status: String?,
     checking: Boolean,
-    settings: AppSettings,
-    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onCheck: () -> Unit,
     shape: androidx.compose.ui.graphics.Shape,
 ) {
@@ -1045,13 +1048,13 @@ private fun UpdateCheckRow(
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .heightIn(min = 74.dp),
+            .heightIn(min = 74.dp)
+            .clickable(enabled = !checking, onClick = onCheck),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onCheck)
                 .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1086,102 +1089,7 @@ private fun UpdateCheckRow(
             if (checking) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                UpdateChannelDropdown(settings = settings, onUpdate = onUpdate)
-            }
-        }
-    }
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun UpdateChannelDropdown(
-    settings: AppSettings,
-    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "updateChannelArrow",
-    )
-    val selectedLabel = if (settings.updateChannel == "beta") "Beta" else "Release"
-    Box {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = selectedLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer { rotationZ = rotation },
-            )
-        }
-        if (expanded) TokiFloatingBottomSheet(onDismiss = { expanded = false }) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            ) {
-                Text(
-                    stringResource(R.string.update_channel_picker),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-
-                listOf("release" to "Release", "beta" to "Beta").forEach { (value, label) ->
-                    val selected = settings.updateChannel == value
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                        },
-                        onClick = {
-                            onUpdate { it.copy(updateChannel = value) }
-                            expanded = false
-                        },
-                        trailingIcon = if (selected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                } else {
-                                    Color.Transparent
-                                },
-                            ),
-                    )
-                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null)
             }
         }
     }
@@ -1190,18 +1098,14 @@ private fun UpdateChannelDropdown(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
-    settings: AppSettings,
-    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     showHeader: Boolean = true,
 ) {
     val context = LocalContext.current
     val version = remember(context) { appVersionName(context) }
-    // Test 构建 versionName 为纯 6 位数字（Test YYMMNN），与
-    // UpdateAnnouncement 的守卫同一判定：测试版不参与正式版
-    // 更新检查，避免把正式版误报为可更新。
-    val isTestBuild = version.length == 6 && version.all { it.isDigit() }
+    val updateTrack = UpdateChecker.trackFor(context.packageName)
+    val isTestBuild = updateTrack == UpdateChecker.Track.Test
     val scope = rememberCoroutineScope()
 
     var checking by remember { mutableStateOf(false) }
@@ -1213,7 +1117,7 @@ fun AboutScreen(
     var showUpdateHelp by remember { mutableStateOf(false) }
 
     fun checkForUpdate() {
-        if (isTestBuild) return
+        if (updateTrack == UpdateChecker.Track.Unsupported) return
         if (checking || downloading) return
         checking = true
         statusRes = null
@@ -1221,7 +1125,7 @@ fun AboutScreen(
         release = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { UpdateChecker.latest(settings.updateChannel, context.packageName.startsWith("com.tokinote.test")) }
+                runCatching { UpdateChecker.latest(updateTrack) }
             }
             checking = false
             val info = result.getOrNull()
@@ -1300,11 +1204,8 @@ fun AboutScreen(
                     onClick = {},
                 )
                 UpdateCheckRow(
-                    status = statusRes?.let { stringResource(it) }
-                        ?: if (isTestBuild) stringResource(R.string.about_test_build_no_check) else null,
+                    status = statusRes?.let { stringResource(it) },
                     checking = checking,
-                    settings = settings,
-                    onUpdate = onUpdate,
                     onCheck = { checkForUpdate() },
                     shape = segmentedShape(1, 3),
                 )

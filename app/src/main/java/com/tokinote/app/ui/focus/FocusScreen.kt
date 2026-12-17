@@ -7,12 +7,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,9 +36,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,8 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +69,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tokinote.app.R
-import com.tokinote.app.ui.LocalMotionEnabled
 import com.tokinote.app.ui.TokiMotion
 import com.tokinote.app.ui.components.TokiDialog
 import com.tokinote.app.ui.formatElapsed
@@ -84,7 +80,6 @@ fun FocusScreen(
     state: FocusState,
     contentPadding: PaddingValues,
     onToggle: () -> Unit,
-    onReset: () -> Unit,
     onSkip: () -> Unit,
     onOpenTimerSettings: () -> Unit,
     // 专注统计入口；保留外壳既有的跳转回调。
@@ -94,7 +89,6 @@ fun FocusScreen(
     onRecordEnded: (EndedSegment) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val motion = LocalMotionEnabled.current
     val focusMode = state.mode == FocusMode.Focus
 
     val accent by animateColorAsState(
@@ -118,31 +112,8 @@ fun FocusScreen(
         label = "focusSecondary",
     )
 
-    var animatingOut by remember { mutableStateOf(false) }
+    var confirmEnd by remember { mutableStateOf(false) }
     var endedSegment by remember { mutableStateOf<EndedSegment?>(null) }
-    val timeScale by animateFloatAsState(
-        targetValue = if (animatingOut) 2.4f else 1f,
-        animationSpec = tween(420),
-        label = "timeScale",
-    )
-    val timeAlpha by animateFloatAsState(
-        targetValue = if (animatingOut) 0f else 1f,
-        animationSpec = tween(420),
-        label = "timeAlpha",
-    )
-    LaunchedEffect(animatingOut) {
-        if (animatingOut) {
-            kotlinx.coroutines.delay(430)
-            animatingOut = false
-        }
-    }
-
-    val requestIndefinite = {
-        if (!animatingOut && !state.running && !state.indefinite) {
-            if (motion) animatingOut = true
-            onScheduleIndefinite(if (motion) 430L else 0L)
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -177,6 +148,7 @@ fun FocusScreen(
         ) {
             val configuration = LocalConfiguration.current
             val wide = configuration.smallestScreenWidthDp >= 600 && maxWidth > maxHeight
+            val portraitRingSize = (maxHeight * 0.58f).coerceIn(180.dp, 390.dp)
             if (wide) {
                 val ringSize = minOf(480.dp, maxHeight * 0.82f)
                 Row(
@@ -195,10 +167,6 @@ fun FocusScreen(
                             state = state,
                             accent = accent,
                             track = track,
-                            timeScale = timeScale,
-                            timeAlpha = timeAlpha,
-                            animatingOut = animatingOut,
-                            onRequestIndefinite = requestIndefinite,
                             maxSize = ringSize,
                             timeSize = 96.sp,
                         )
@@ -206,7 +174,8 @@ fun FocusScreen(
                     Column(
                         modifier = Modifier
                             .weight(4f)
-                            .padding(start = 28.dp),
+                            .padding(start = 28.dp)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -216,12 +185,9 @@ fun FocusScreen(
                             onAccent = onAccent,
                             secondaryContainer = secondaryContainer,
                             onToggle = onToggle,
-                            onReset = onReset,
+                            onStartOpen = { onScheduleIndefinite(0L) },
                             onSkip = onSkip,
-                            onEnd = {
-                                val segment = onEnd()
-                                if (segment.minutes >= 1) endedSegment = segment
-                            },
+                            onEnd = { confirmEnd = true },
                         )
                     }
                 }
@@ -229,7 +195,8 @@ fun FocusScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 20.dp)
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -237,11 +204,7 @@ fun FocusScreen(
                         state = state,
                         accent = accent,
                         track = track,
-                        timeScale = timeScale,
-                        timeAlpha = timeAlpha,
-                        animatingOut = animatingOut,
-                        onRequestIndefinite = requestIndefinite,
-                        maxSize = 390.dp,
+                        maxSize = portraitRingSize,
                         timeSize = 78.sp,
                     )
                     Spacer(Modifier.height(26.dp))
@@ -251,17 +214,29 @@ fun FocusScreen(
                         onAccent = onAccent,
                         secondaryContainer = secondaryContainer,
                         onToggle = onToggle,
-                        onReset = onReset,
+                        onStartOpen = { onScheduleIndefinite(0L) },
                         onSkip = onSkip,
-                        onEnd = {
-                            val segment = onEnd()
-                            if (segment.minutes >= 1) endedSegment = segment
-                        },
+                        onEnd = { confirmEnd = true },
                     )
                 }
             }
 
         }
+    }
+
+    if (confirmEnd) {
+        TokiDialog(
+            title = stringResource(R.string.focus_flow_end_title),
+            onDismiss = { confirmEnd = false },
+            confirmText = stringResource(R.string.focus_end),
+            onConfirm = {
+                confirmEnd = false
+                if (state.phase != FocusPhase.Idle) {
+                    val segment = onEnd()
+                    if (segment.minutes >= 1) endedSegment = segment
+                }
+            },
+        )
     }
 
     endedSegment?.let { segment ->
@@ -325,10 +300,6 @@ private fun FocusTimer(
     state: FocusState,
     accent: Color,
     track: Color,
-    timeScale: Float,
-    timeAlpha: Float,
-    animatingOut: Boolean,
-    onRequestIndefinite: () -> Unit,
     maxSize: Dp,
     timeSize: TextUnit,
     modifier: Modifier = Modifier,
@@ -347,15 +318,7 @@ private fun FocusTimer(
         modifier = modifier
             .widthIn(max = maxSize)
             .fillMaxWidth(0.94f)
-            .aspectRatio(1f)
-            .pointerInput(state.mode, state.running, state.indefinite) {
-                if (!state.running && !state.indefinite && state.mode == FocusMode.Focus) {
-                    detectTapGestures(
-                        onDoubleTap = { if (!animatingOut) onRequestIndefinite() },
-                        onLongPress = { if (!animatingOut) onRequestIndefinite() },
-                    )
-                }
-            },
+            .aspectRatio(1f),
         contentAlignment = Alignment.Center,
     ) {
         TimerRing(
@@ -367,11 +330,7 @@ private fun FocusTimer(
         )
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer {
-                scaleX = timeScale
-                scaleY = timeScale
-                alpha = timeAlpha
-            },
+            modifier = Modifier,
         ) {
             Text(
                 text = if (state.indefinite) {
@@ -422,7 +381,7 @@ private fun FocusActions(
     onAccent: Color,
     secondaryContainer: Color,
     onToggle: () -> Unit,
-    onReset: () -> Unit,
+    onStartOpen: () -> Unit,
     onSkip: () -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -436,24 +395,20 @@ private fun FocusActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrimaryFocusButton(
-                running = state.running,
+                phase = state.phase,
                 accent = accent,
                 onAccent = onAccent,
                 onClick = onToggle,
                 modifier = Modifier.weight(1f),
             )
-            SecondaryFocusButton(
-                icon = Icons.Filled.Refresh,
-                label = stringResource(R.string.focus_reset),
-                container = secondaryContainer,
-                onClick = onReset,
-            )
-            SecondaryFocusButton(
-                icon = Icons.Filled.SkipNext,
-                label = stringResource(R.string.focus_skip),
-                container = secondaryContainer,
-                onClick = onSkip,
-            )
+            if (focusSecondaryAction(state.phase, state.mode) == FocusSecondaryAction.SkipBreak) {
+                SecondaryFocusButton(
+                    icon = Icons.Filled.SkipNext,
+                    label = stringResource(R.string.focus_skip),
+                    container = secondaryContainer,
+                    onClick = onSkip,
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -471,6 +426,16 @@ private fun FocusActions(
                         .fillMaxWidth(),
                 )
             }
+        }
+
+        if (focusSecondaryAction(state.phase, state.mode) == FocusSecondaryAction.StartOpen) {
+            Spacer(Modifier.height(10.dp))
+            FocusShortcut(
+                icon = Icons.Filled.Timer,
+                title = stringResource(R.string.focus_indefinite),
+                onClick = onStartOpen,
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+            )
         }
 
         Spacer(Modifier.height(22.dp))
@@ -546,7 +511,7 @@ private fun TimerRing(
 
 @Composable
 private fun PrimaryFocusButton(
-    running: Boolean,
+    phase: FocusPhase,
     accent: Color,
     onAccent: Color,
     onClick: () -> Unit,
@@ -569,13 +534,17 @@ private fun PrimaryFocusButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                imageVector = if (phase == FocusPhase.Running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = null,
                 modifier = Modifier.size(30.dp),
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                text = stringResource(if (running) R.string.focus_pause else R.string.focus_play),
+                text = stringResource(when (phase) {
+                    FocusPhase.Idle -> R.string.focus_play
+                    FocusPhase.Running -> R.string.focus_pause
+                    FocusPhase.Paused -> R.string.focus_flow_resume
+                }),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
         }

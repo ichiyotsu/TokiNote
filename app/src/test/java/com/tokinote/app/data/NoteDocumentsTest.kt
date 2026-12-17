@@ -39,7 +39,7 @@ class NoteDocumentsTest {
     }
 
     @Test fun isolatedTestBuildDoesNotQueryTheStableFeed() {
-        assertNull(UpdateChecker.latest("beta", testBuild = true))
+        assertNull(UpdateChecker.latest(UpdateChecker.Track.Unsupported))
     }
 
     @Test fun restoredAttachmentCannotOpenFilesOutsideDocumentDirectory() {
