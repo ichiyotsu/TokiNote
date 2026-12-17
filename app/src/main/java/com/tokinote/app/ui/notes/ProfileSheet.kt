@@ -1,6 +1,27 @@
 package com.tokinote.app.ui.notes
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import com.tokinote.app.ui.theme.LocalHazeState
+import com.tokinote.app.ui.theme.TokiBlurCapability
+import com.tokinote.app.ui.theme.tokiChromeGlass
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -127,7 +148,7 @@ fun ProfileSheet(
         }
     }
 
-    SheetContainer(onDismiss = onDismiss) {
+    ProfileGlassPanel(onDismiss = onDismiss) { dismiss ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.profile_title),
@@ -136,7 +157,7 @@ fun ProfileSheet(
                 modifier = Modifier.weight(1f),
             )
             IconButton(
-                onClick = onDismiss,
+                onClick = dismiss,
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
@@ -169,7 +190,7 @@ fun ProfileSheet(
         Spacer(Modifier.height(14.dp))
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
@@ -300,7 +321,7 @@ private fun UserCard(
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -421,6 +442,79 @@ private fun UserCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 6.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+/** A profile overlay in the activity's chrome layer, not a separate dialog window. */
+@Composable
+private fun ProfileGlassPanel(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
+) {
+    val state = remember { MutableTransitionState(false).apply { targetState = true } }
+    val dismiss: () -> Unit = { state.targetState = false }
+    LaunchedEffect(state.isIdle, state.currentState, state.targetState) {
+        if (state.isIdle && !state.currentState && !state.targetState) onDismiss()
+    }
+    BackHandler(onBack = dismiss)
+    val interactions = remember { MutableInteractionSource() }
+    val haze = LocalHazeState.current
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(36.dp)
+    val title = stringResource(R.string.profile_title)
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visibleState = state,
+            enter = fadeIn(TokiMotion.fade()),
+            exit = fadeOut(TokiMotion.exitTween()),
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f))
+                    .clickable(interactionSource = interactions, indication = null, onClick = dismiss),
+            )
+        }
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val availableHeight = maxHeight
+            AnimatedVisibility(
+                visibleState = state,
+                enter = slideInVertically(TokiMotion.surfaceEnter()) { it },
+                exit = slideOutVertically(TokiMotion.exitTween()) { it },
+            ) {
+                Column(
+                    Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                        .heightIn(max = availableHeight)
+                        .semantics { paneTitle = title }
+                        .clip(shape)
+                        .then(
+                            if (haze != null && TokiBlurCapability.canSampleInWindow) {
+                                Modifier.tokiChromeGlass(haze, veilAlpha = 0.28f)
+                            } else {
+                                Modifier.background(colors.surfaceContainerHigh)
+                            },
+                        )
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.48f), shape)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 8.dp, bottom = 20.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().height(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(32.dp, 4.dp)
+                                .background(colors.onSurfaceVariant.copy(alpha = 0.35f), CircleShape),
+                        )
+                    }
+                    content(dismiss)
                 }
             }
         }
