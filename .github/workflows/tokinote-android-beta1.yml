@@ -1,0 +1,99 @@
+name: TokiNote Android 0.4.0-beta1
+on:
+  push:
+    branches: ["release-staging/sign-android-0.4.0-beta1"]
+permissions:
+  contents: read
+concurrency: tokinote-sign-android-0.4.0-beta1
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    env:
+      VERSION_NAME: 0.4.0-beta1
+      VERSION_CODE: "30"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-37.0 build-tools;37.0.0
+      - name: Sign the locally validated Android build
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Existing production signing key is not configured}"
+          : "${KEYSTORE_PASSWORD:?Missing production store password}"
+          : "${KEY_ALIAS:?Missing production signing alias}"
+          : "${KEY_PASSWORD:?Missing production key password}"
+          umask 077
+          export KEYSTORE_FILE="$RUNNER_TEMP/tokinote.jks"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf %s "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          unset KEYSTORE_BASE64
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          test "$(find release-staging-input -maxdepth 1 -name 'apk.*' -type f | wc -l)" -eq 12
+          cat release-staging-input/apk.* > unsigned.apk
+          printf '%s  %s\n' 457714c13f08058a38004207b03a2b7168c822c6f3da7a0d026cfaca08eaff86 unsigned.apk | sha256sum -c -
+          test "$(stat -c %s unsigned.apk)" -eq 9326144
+          unzip -tq unsigned.apk
+          apk=signed.apk
+          "$tools/apksigner" sign --ks "$KEYSTORE_FILE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --min-sdk-version 31 --out "$apk" unsigned.apk
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.tokinote.app' versionCode='30' versionName='0.4.0-beta1'" "$RUNNER_TEMP/badging"
+          grep -Fx "application-label:'TokiNote'" "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --min-sdk-version 31 --print-certs "$apk" > "$RUNNER_TEMP/apk-signer"
+          expected=2a976c94185666603de02e751206133c19c9f1936e02fc3b7197675d6278b714
+          test "$(grep -c 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-signer")" -ge 1
+          test "$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-signer" | sort -u)" = "$expected"
+          mkdir dist
+          cp "$apk" dist/TokiNote-0.4.0-beta1.apk
+          cd dist
+          sha256sum TokiNote-0.4.0-beta1.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-tokinote-android-beta1
+          path: dist
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0aeba90bcfdf582a5951e42ee4327bd247856aec
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-tokinote-android-beta1
+          path: dist
+      - name: Publish Android regular-channel beta only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          old_main=1b3d4850c646f1598a619ba91aece647b6e90953
+          old_test=5ae63d24af66e418de6e42954fe77371be833aca
+          source=0aeba90bcfdf582a5951e42ee4327bd247856aec
+          test_source=4ccc9e34f7e0b03c685d752640c2f1d02589bdae
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$old_main"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/TokiNoteTest" --jq .object.sha)" = "$old_test"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$source" -F force=false --jq .object.sha
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/TokiNoteTest" -f sha="$test_source" -F force=false --jq .object.sha
+          gh release create 0.4.0-beta1 dist/TokiNote-0.4.0-beta1.apk --repo "$GITHUB_REPOSITORY" --target "$source" --prerelease --latest=false --title 0.4.0-beta1 --notes-file .github/release-notes/0.4.0-beta1.md
+          curl -fsSL --retry 4 --retry-all-errors --max-time 90 "https://github.com/$GITHUB_REPOSITORY/releases/download/0.4.0-beta1/TokiNote-0.4.0-beta1.apk" -o public.apk
+          cmp -s dist/TokiNote-0.4.0-beta1.apk public.apk
