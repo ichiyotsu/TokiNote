@@ -1,0 +1,60 @@
+name: Publish the signed TokiNoteTest Test.3
+on:
+  push:
+    branches: ['release-staging/Test.3']
+concurrency:
+  group: tokinote-test3-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the previously signed release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find release-staging-input -maxdepth 1 -type f -name 'apk.*' | wc -l)" -eq 12
+          cat release-staging-input/apk.* > TokiNoteTest.3.apk
+          printf '%s  %s\n' dc62fbee1d3f8b8adeed1d1fde3b5773e53fe141b489a56c24ff1e75b23e4c97 TokiNoteTest.3.apk | sha256sum -c -
+          test "$(stat -c %s TokiNoteTest.3.apk)" -eq 9334556
+          unzip -tq TokiNoteTest.3.apk
+      - name: Publish Test.3 for Android only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          standard_ref=5ae63d24af66e418de6e42954fe77371be833aca
+          branch_head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/TokiNoteTest" --jq .object.sha)"
+          test "$branch_head" = "$standard_ref"
+          cat > release-notes.md <<'EOF'
+          测试版安装包，可能包含严重 Bug。建议日常使用正式版。
+          EOF
+          gh release create Test.3 TokiNoteTest.3.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$standard_ref" --prerelease --latest=false \
+            --title Test.3 --notes-file release-notes.md
+      - name: Verify public download before pruning older tests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/Test.3" --jq '.prerelease and (.draft | not)')" = true
+          curl -fL --retry 4 --retry-all-errors --max-time 100 "https://github.com/$GITHUB_REPOSITORY/releases/download/Test.3/TokiNoteTest.3.apk" -o public.apk
+          printf '%s  %s\n' dc62fbee1d3f8b8adeed1d1fde3b5773e53fe141b489a56c24ff1e75b23e4c97 public.apk | sha256sum -c -
+          current_latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          test "$current_latest" = '0.3.9'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/485297570" --jq '[.tag_name,.prerelease] | @tsv')" = "$(printf '%s\ttrue' 'Test.2')"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/485001998" --jq '[.tag_name,.prerelease] | @tsv')" = "$(printf '%s\ttrue' 'Test.1')"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/480687251" --jq '[.tag_name,.prerelease] | @tsv')" = "$(printf '%s\ttrue' 'test-261201')"
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/485297570"
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/485001998"
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/480687251"
