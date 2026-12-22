@@ -1,4 +1,11 @@
-# TokiNote
+<div align="center">
+
+<h1>TokiNote</h1>
+<h3>轻量级笔记与专注工具</h3>
+
+<h3><a href="https://github.com/ichiyotsu/TokiNote/releases/latest">Apk ↗</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://ichiyotsu.github.io/tokipage/software/tokinote/">Website ↗</a></h3>
+
+</div>
 
 TokiNote 是一款本地优先的笔记和专注计时应用。Android、Windows 这一版是 **0.3.9**，iOS 与 iPadOS 仍是 **0.3.8**。
 
