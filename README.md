@@ -5,9 +5,8 @@
 <p>
   <a href="https://github.com/ichiyotsu/TokiNote/releases/latest"><img alt="APK 稳定版" src="https://img.shields.io/github/v/release/ichiyotsu/TokiNote?display_name=tag&amp;label=APK&amp;labelColor=555555&amp;color=7461c9&amp;style=flat"></a>
   <a href="https://github.com/ichiyotsu/TokiNote/releases/latest"><img alt="Last update: 2026-11-19" src="https://img.shields.io/badge/Last%20update-2026--11--19-4cbb15?style=flat&amp;labelColor=555555"></a>
+  <a href="https://ichiyotsu.github.io/tokipage/software/tokinote/"><img src="https://img.shields.io/badge/Website-TokiPage-3b82f6?labelColor=555555&amp;style=flat" alt="Website: TokiPage"></a>
 </p>
-
-<a href="https://ichiyotsu.github.io/tokipage/software/tokinote/">Website ↗</a>
 
 </div>
 
