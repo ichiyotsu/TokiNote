@@ -1,9 +1,13 @@
 <div align="center">
 
-<h1>TokiNote</h1>
-<h3>轻量级笔记与专注工具</h3>
+<img src="docs/readme-hero.gif" alt="TokiNote" width="100%">
 
-<h3><a href="https://github.com/ichiyotsu/TokiNote/releases/latest">Apk ↗</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://ichiyotsu.github.io/tokipage/software/tokinote/">Website ↗</a></h3>
+<p>
+  <a href="https://github.com/ichiyotsu/TokiNote/releases/latest"><img alt="APK 稳定版" src="https://img.shields.io/github/v/release/ichiyotsu/TokiNote?display_name=tag&amp;label=APK&amp;labelColor=555555&amp;color=7461c9&amp;style=flat"></a>
+  <a href="https://github.com/ichiyotsu/TokiNote/releases/latest"><img alt="Last update: 2026-11-19" src="https://img.shields.io/badge/Last%20update-2026--11--19-4cbb15?style=flat&amp;labelColor=555555"></a>
+</p>
+
+<a href="https://ichiyotsu.github.io/tokipage/software/tokinote/">Website ↗</a>
 
 </div>
 
