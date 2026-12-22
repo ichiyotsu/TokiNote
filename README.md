@@ -20,7 +20,7 @@
 
 ## 截图
 
-Android 正式版 0.3.9 的实际运行界面（Android 16 / API 36 模拟器，按 Pixel 10 屏幕规格 1080×2424、420 dpi 配置；示例笔记）。
+Android 正式版 0.3.9 的实际运行界面（Android 17 / API 37 模拟器，按 Pixel 10 屏幕规格 1080×2424、420 dpi 配置；示例笔记）。
 
 <p align="center"><img src="screenshots/0.3.9/journal.png" width="31%" alt="笔记主页"> <img src="screenshots/0.3.9/editor.png" width="31%" alt="笔记编辑"> <img src="screenshots/0.3.9/settings.png" width="31%" alt="设置"></p>
 
